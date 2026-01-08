@@ -1,0 +1,371 @@
+use super::validation::{validate_dest_template, validate_source_paths, validate_uuid};
+use crate::core::executor::execute_job;
+use crate::core::hash::HashAlgorithm;
+use crate::core::queue::{
+    BackendPreference as QueueBackendPref, CreateJobRequest as QueueCreateRequest, Job, JobState,
+    TransferMode,
+};
+use crate::events::EventEmitter;
+use crate::AppState;
+use serde::{Deserialize, Serialize};
+use tauri::State;
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct CreateJobRequest {
+    pub source_paths: Vec<String>,
+    pub dest_template: String,
+    pub mode: JobMode,
+    pub backend_pref: BackendPreference,
+    pub encrypt: bool,
+    /// Passphrase for encryption (required if encrypt is true)
+    pub passphrase: Option<String>,
+    /// Obfuscate filenames with hash-based names (T621/T622)
+    #[serde(default)]
+    pub obfuscate_filenames: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum JobMode {
+    Copy,
+    Move,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BackendPreference {
+    Auto,
+    Smb,
+    Http,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum JobStatus {
+    Queued,
+    Active,
+    Paused,
+    Complete,
+    Failed,
+    Canceled,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct JobInfo {
+    pub job_id: String,
+    pub created_at: i64,
+    pub mode: JobMode,
+    pub backend_pref: BackendPreference,
+    pub status: JobStatus,
+    pub dest_template: String,
+    pub total_files: u64,
+    pub completed_files: u64,
+    pub total_bytes: u64,
+    pub transferred_bytes: u64,
+    pub error_message: Option<String>,
+}
+
+/// Convert queue Job to frontend JobInfo
+fn job_to_info(job: &Job) -> JobInfo {
+    JobInfo {
+        job_id: job.job_id.clone(),
+        created_at: job.created_at,
+        mode: match job.mode {
+            TransferMode::Copy => JobMode::Copy,
+            TransferMode::Move => JobMode::Move,
+        },
+        backend_pref: match job.backend_pref {
+            QueueBackendPref::Auto => BackendPreference::Auto,
+            QueueBackendPref::Smb => BackendPreference::Smb,
+            QueueBackendPref::Http => BackendPreference::Http,
+        },
+        status: match job.state {
+            JobState::Queued => JobStatus::Queued,
+            JobState::Active => JobStatus::Active,
+            JobState::Paused => JobStatus::Paused,
+            JobState::Complete => JobStatus::Complete,
+            JobState::Failed => JobStatus::Failed,
+            JobState::Canceled => JobStatus::Canceled,
+        },
+        dest_template: job.dest_template.clone(),
+        total_files: job.items.len() as u64,
+        completed_files: job.completed_items() as u64,
+        total_bytes: job.total_bytes(),
+        transferred_bytes: job.transferred_bytes(),
+        error_message: job.error_message.clone(),
+    }
+}
+
+#[tauri::command]
+pub async fn create_job(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    request: CreateJobRequest,
+) -> Result<JobInfo, String> {
+    // Validate all inputs before processing
+    validate_source_paths(&request.source_paths).map_err(|e| e.to_string())?;
+    validate_dest_template(&request.dest_template).map_err(|e| e.to_string())?;
+
+    // Pre-flight check: Verify at least one storage backend is available
+    let smb_mount_path = state
+        .db
+        .get_setting("smb_mount_path")
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| "/Volumes/Turnstile".to_string());
+
+    let http_endpoint = state
+        .db
+        .get_setting("http_endpoint")
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| "".to_string());
+
+    let smb_available = std::path::Path::new(&smb_mount_path).exists();
+    let http_available = !http_endpoint.is_empty();
+
+    if !smb_available && !http_available {
+        return Err(format!(
+            "No storage backend available. Please mount the SMB share at {} or configure an HTTP endpoint.",
+            smb_mount_path
+        ));
+    }
+
+    if !smb_available {
+        tracing::info!("SMB mount not available at {}, will use HTTP fallback", smb_mount_path);
+    }
+
+    // Convert command types to queue types
+    let queue_request = QueueCreateRequest {
+        source_paths: request.source_paths,
+        dest_template: request.dest_template,
+        mode: match request.mode {
+            JobMode::Copy => TransferMode::Copy,
+            JobMode::Move => TransferMode::Move,
+        },
+        backend_pref: match request.backend_pref {
+            BackendPreference::Auto => QueueBackendPref::Auto,
+            BackendPreference::Smb => QueueBackendPref::Smb,
+            BackendPreference::Http => QueueBackendPref::Http,
+        },
+        encrypt: request.encrypt,
+        obfuscate_filenames: request.obfuscate_filenames,
+    };
+
+    // Create job in queue
+    let job = state
+        .queue
+        .create_job(queue_request)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // Persist to database
+    state
+        .db
+        .save_job(&job)
+        .map_err(|e| format!("Failed to save job: {}", e))?;
+
+    let job_id = job.job_id.clone();
+    tracing::info!("Created job: {}", job_id);
+
+    // Auto-start the job
+    state
+        .queue
+        .start_job(&job_id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // Get updated job with Active state
+    let job = state
+        .queue
+        .get_job(&job_id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // Persist started state
+    state
+        .db
+        .save_job(&job)
+        .map_err(|e| format!("Failed to save job: {}", e))?;
+
+    // Get settings
+    let smb_mount_path = state
+        .db
+        .get_setting("smb_mount_path")
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| "/Volumes/Turnstile".to_string());
+
+    let http_endpoint = state
+        .db
+        .get_setting("http_endpoint")
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| "http://unraid.local:1080/files".to_string());
+
+    // Get hash algorithm setting (xxhash64 is fastest for integrity checks)
+    let hash_algorithm = state
+        .db
+        .get_setting("hash_algorithm")
+        .map_err(|e| e.to_string())?
+        .map(|s| match s.as_str() {
+            "sha256" => HashAlgorithm::Sha256,
+            "blake3" => HashAlgorithm::Blake3,
+            _ => HashAlgorithm::XxHash64, // Default to xxHash64 for speed (10+ GB/s)
+        })
+        .unwrap_or(HashAlgorithm::XxHash64);
+
+    tracing::info!(algorithm = ?hash_algorithm, "Using hash algorithm");
+
+    // Get verify_moves_fully setting (full hash verification for Move operations)
+    let verify_moves_fully = state
+        .db
+        .get_setting("verify_moves_fully")
+        .map_err(|e| e.to_string())?
+        .map(|s| s == "true")
+        .unwrap_or(false);
+
+    tracing::info!(verify_moves_fully, "Move verification mode");
+
+    // Spawn executor task
+    let queue = state.queue.clone();
+    let db = state.db.clone();
+    let emitter = EventEmitter::new(Some(app));
+    let job_clone = job.clone();
+    let passphrase = request.passphrase.clone();
+
+    tracing::info!(job_id = %job_id, "Spawning executor task...");
+    tokio::spawn(async move {
+        tracing::info!(job_id = %job_clone.job_id, "Executor task started");
+        execute_job(job_clone, queue, db, smb_mount_path, http_endpoint, emitter, passphrase, hash_algorithm, verify_moves_fully).await;
+        tracing::info!("Executor task finished");
+    });
+
+    tracing::info!("Started job execution: {}", job_id);
+    Ok(job_to_info(&job))
+}
+
+#[tauri::command]
+pub async fn start_job(state: State<'_, AppState>, job_id: String) -> Result<(), String> {
+    // Validate job_id is a valid UUID
+    let _uuid = validate_uuid(&job_id, "job_id").map_err(|e| e.to_string())?;
+
+    // Start job in queue
+    state
+        .queue
+        .start_job(&job_id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // Persist state change
+    let job = state
+        .queue
+        .get_job(&job_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    state
+        .db
+        .save_job(&job)
+        .map_err(|e| format!("Failed to save job: {}", e))?;
+
+    tracing::info!("Started job: {}", job_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn pause_job(state: State<'_, AppState>, job_id: String) -> Result<(), String> {
+    // Validate job_id is a valid UUID
+    let _uuid = validate_uuid(&job_id, "job_id").map_err(|e| e.to_string())?;
+
+    // Pause job in queue
+    state
+        .queue
+        .pause_job(&job_id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // Persist state change
+    let job = state
+        .queue
+        .get_job(&job_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    state
+        .db
+        .save_job(&job)
+        .map_err(|e| format!("Failed to save job: {}", e))?;
+
+    tracing::info!("Paused job: {}", job_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn resume_job(state: State<'_, AppState>, job_id: String) -> Result<(), String> {
+    // Validate job_id is a valid UUID
+    let _uuid = validate_uuid(&job_id, "job_id").map_err(|e| e.to_string())?;
+
+    // Resume job in queue
+    state
+        .queue
+        .resume_job(&job_id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // Persist state change
+    let job = state
+        .queue
+        .get_job(&job_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    state
+        .db
+        .save_job(&job)
+        .map_err(|e| format!("Failed to save job: {}", e))?;
+
+    tracing::info!("Resumed job: {}", job_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn cancel_job(state: State<'_, AppState>, job_id: String) -> Result<(), String> {
+    // Validate job_id is a valid UUID
+    let _uuid = validate_uuid(&job_id, "job_id").map_err(|e| e.to_string())?;
+
+    // Cancel job in queue
+    state
+        .queue
+        .cancel_job(&job_id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // Persist state change
+    let job = state
+        .queue
+        .get_job(&job_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    state
+        .db
+        .save_job(&job)
+        .map_err(|e| format!("Failed to save job: {}", e))?;
+
+    tracing::info!("Canceled job: {}", job_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn get_job_status(state: State<'_, AppState>, job_id: String) -> Result<JobInfo, String> {
+    // Validate job_id is a valid UUID
+    let _uuid = validate_uuid(&job_id, "job_id").map_err(|e| e.to_string())?;
+
+    // Get job from queue
+    let job = state
+        .queue
+        .get_job(&job_id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok(job_to_info(&job))
+}
+
+#[tauri::command]
+pub async fn get_all_jobs(state: State<'_, AppState>) -> Result<Vec<JobInfo>, String> {
+    let jobs = state.queue.get_all_jobs().await;
+    Ok(jobs.iter().map(job_to_info).collect())
+}

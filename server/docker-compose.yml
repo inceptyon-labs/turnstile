@@ -1,0 +1,54 @@
+# Turnstile tusd Server for Unraid
+#
+# This provides HTTP resumable upload support using the tus protocol.
+# Deploy on your Unraid server for file offloading.
+#
+# Usage:
+#   docker-compose up -d
+#
+# The server will be available at http://<unraid-ip>:1080/files
+
+version: "3.8"
+
+services:
+  tusd:
+    image: tusproject/tusd:latest
+    container_name: turnstile-tusd
+    restart: unless-stopped
+    ports:
+      # Only bind to LAN interface, not 0.0.0.0
+      - "1080:1080"
+    volumes:
+      # Upload storage directory (adjust path for your Unraid share)
+      - /mnt/user/Turnstile/uploads:/data/uploads
+      # Hooks directory for pre/post processing
+      - ./hooks:/srv/tusd-hooks:ro
+    environment:
+      # Base path for uploads
+      - TUSD_BASEPATH=/files/
+      # Directory for uploaded files
+      - TUSD_UPLOAD_DIR=/data/uploads
+      # Enable hooks
+      - TUSD_HOOKS_HTTP=
+      - TUSD_HOOKS_FILE=/srv/tusd-hooks
+      # Disable remote hooks (LAN only)
+      - TUSD_BEHIND_PROXY=false
+      # Maximum file size (50GB)
+      - TUSD_MAX_SIZE=53687091200
+    command: >
+      -upload-dir /data/uploads
+      -basepath /files/
+      -hooks-dir /srv/tusd-hooks
+      -behind-proxy=false
+      -max-size 53687091200
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:1080/files/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - turnstile-net
+
+networks:
+  turnstile-net:
+    driver: bridge

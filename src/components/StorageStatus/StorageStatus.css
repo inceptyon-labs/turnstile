@@ -1,0 +1,108 @@
+/* Storage Status Component */
+
+.storage-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 16px;
+  border-radius: 4px;
+  font-size: 12px;
+  transition: all 0.2s ease;
+}
+
+.storage-status.loading {
+  opacity: 0.6;
+}
+
+.storage-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: default;
+}
+
+.storage-status.disconnected .storage-main {
+  cursor: pointer;
+}
+
+.storage-status.disconnected .storage-main:hover {
+  opacity: 0.8;
+}
+
+.storage-icon {
+  font-size: 10px;
+  line-height: 1;
+  transition: all 0.3s ease;
+}
+
+.storage-icon.connecting {
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* Connected state - green */
+.storage-status.connected .storage-icon {
+  color: var(--status-success, #4ade80);
+  text-shadow: 0 0 6px var(--status-success, #4ade80);
+}
+
+.storage-status.connected .storage-label {
+  color: var(--text-secondary);
+}
+
+/* Disconnected state - muted */
+.storage-status.disconnected .storage-icon {
+  color: var(--text-muted);
+}
+
+.storage-status.disconnected .storage-label {
+  color: var(--text-tertiary);
+}
+
+.storage-label {
+  flex: 1;
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.storage-connect-btn {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  color: var(--text-secondary);
+  padding: 3px 10px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.storage-connect-btn:hover {
+  background: var(--chrome-primary);
+  color: var(--bg-primary);
+  border-color: var(--chrome-primary);
+}
+
+.storage-fallback {
+  font-size: 10px;
+  color: var(--temporal-backward);
+  opacity: 0.8;
+  padding-left: 18px;
+}
+
+.storage-error {
+  font-size: 10px;
+  color: var(--status-error, #ef4444);
+  padding-left: 18px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

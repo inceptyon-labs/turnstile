@@ -1,0 +1,559 @@
+/* ============================================
+   App Layout with Turnstile Aesthetic
+   ============================================ */
+
+.app {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg-primary);
+}
+
+/* ============================================
+   Sidebar - The Gate Frame
+   ============================================ */
+
+.sidebar {
+  width: 220px;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border-primary);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  position: relative;
+}
+
+/* Temporal accent bar on sidebar - prominent vertical stripe */
+.sidebar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--chrome-primary);
+  opacity: 0.3;
+  transition: all 0.4s ease;
+  z-index: 10;
+}
+
+/* Forward mode (Invert) - RED accent bar */
+.mode-forward .sidebar::before {
+  background: linear-gradient(
+    180deg,
+    var(--temporal-forward-muted) 0%,
+    var(--temporal-forward) 15%,
+    var(--temporal-forward-bright) 50%,
+    var(--temporal-forward) 85%,
+    var(--temporal-forward-muted) 100%
+  );
+  box-shadow:
+    0 0 15px var(--temporal-forward-glow),
+    0 0 30px var(--temporal-forward-glow),
+    2px 0 20px var(--temporal-forward-glow);
+  opacity: 1;
+}
+
+/* Backward mode (Revert) - BLUE accent bar */
+.mode-backward .sidebar::before {
+  background: linear-gradient(
+    180deg,
+    var(--temporal-backward-muted) 0%,
+    var(--temporal-backward) 15%,
+    var(--temporal-backward-bright) 50%,
+    var(--temporal-backward) 85%,
+    var(--temporal-backward-muted) 100%
+  );
+  box-shadow:
+    0 0 15px var(--temporal-backward-glow),
+    0 0 30px var(--temporal-backward-glow),
+    2px 0 20px var(--temporal-backward-glow);
+  opacity: 1;
+}
+
+/* Turnstile bar accent on sidebar edge */
+.sidebar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--chrome-primary) 20%,
+    var(--chrome-primary) 80%,
+    transparent 100%
+  );
+  opacity: 0.3;
+}
+
+.sidebar-header {
+  padding: 24px 20px;
+  border-bottom: 1px solid var(--border-primary);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* Corner ornament on header */
+.sidebar-header::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 8px;
+  height: 8px;
+  border-left: 2px solid var(--chrome-primary);
+  border-top: 2px solid var(--chrome-primary);
+  opacity: 0.5;
+}
+
+.sidebar-header h1 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 28px;
+  font-weight: 400;
+  color: var(--chrome-primary);
+  margin-bottom: 2px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.sidebar-header .subtitle {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+}
+
+/* Logo container in sidebar - ancient seal/medallion */
+.sidebar-logo {
+  width: 52px;
+  height: 52px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border-radius: 50%;
+  background: linear-gradient(
+    145deg,
+    var(--bg-tertiary) 0%,
+    var(--bg-secondary) 50%,
+    var(--bg-primary) 100%
+  );
+  box-shadow:
+    /* Outer carved edge */
+    inset 0 2px 4px rgba(0, 0, 0, 0.5),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.05),
+    /* Drop shadow */
+    0 4px 8px rgba(0, 0, 0, 0.4);
+  opacity: 0.95;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.sidebar-logo:hover {
+  opacity: 1;
+  transform: scale(1.02);
+}
+
+.sidebar-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* Invert for dark theme visibility */
+  filter: invert(0.85) sepia(0.2) saturate(0.8);
+  opacity: 0.9;
+}
+
+[data-theme="light"] .sidebar-logo img {
+  filter: none;
+  opacity: 0.85;
+}
+
+/* SATOR palindrome watermark */
+.sator-watermark {
+  position: absolute;
+  bottom: 8px;
+  left: 12px;
+  right: 12px;
+  font-family: 'Bebas Neue', 'SF Mono', monospace;
+  font-size: 6px;
+  letter-spacing: 0.4em;
+  color: var(--chrome-primary);
+  opacity: 0.15;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* ============================================
+   Navigation
+   ============================================ */
+
+.nav-list {
+  list-style: none;
+  padding: 12px 0;
+  flex: 1;
+}
+
+.nav-list li {
+  margin: 0;
+}
+
+.nav-list a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: all 0.2s ease;
+  border-left: 2px solid transparent;
+}
+
+.nav-label {
+  flex: 1;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 16px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+}
+
+/* Text images for INVERT/REVERT with Acme Gothic */
+.nav-text-img {
+  height: 14px;
+  width: auto;
+  /* Invert black to light for dark theme */
+  filter: invert(0.85) sepia(0.1) brightness(1.1);
+  opacity: 0.9;
+  transition: filter 0.2s ease, opacity 0.2s ease;
+}
+
+.nav-list a:hover .nav-text-img {
+  filter: invert(0.95) sepia(0.05) brightness(1.2);
+  opacity: 1;
+}
+
+.nav-list a.active .nav-text-img {
+  filter: invert(0.75) sepia(0.4) saturate(2) hue-rotate(10deg) brightness(1.1);
+  opacity: 1;
+}
+
+/* Light theme - use original black text */
+[data-theme="light"] .nav-text-img {
+  filter: none;
+  opacity: 0.8;
+}
+
+[data-theme="light"] .nav-list a:hover .nav-text-img {
+  filter: none;
+  opacity: 0.95;
+}
+
+[data-theme="light"] .nav-list a.active .nav-text-img {
+  filter: sepia(0.5) saturate(2) hue-rotate(-10deg);
+  opacity: 1;
+}
+
+.nav-shortcut {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.nav-list a:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  text-decoration: none;
+  border-left-color: var(--border-chrome);
+}
+
+.nav-list a.active {
+  background: var(--bg-tertiary);
+  color: var(--chrome-primary);
+  border-left: 2px solid var(--chrome-primary);
+}
+
+.nav-list a.active .nav-shortcut {
+  color: var(--chrome-tertiary);
+}
+
+/* Temporal navigation styling */
+.nav-temporal-icon {
+  font-size: 10px;
+  margin-right: 10px;
+  opacity: 0.6;
+  transition: all 0.3s ease;
+}
+
+/* Forward (Invert/Offload) - Red */
+.temporal-nav-forward .nav-temporal-icon {
+  color: var(--temporal-forward);
+}
+
+.temporal-nav-forward:hover {
+  border-left-color: var(--temporal-forward-soft) !important;
+}
+
+.temporal-nav-forward.active {
+  border-left: 3px solid var(--temporal-forward) !important;
+  background: linear-gradient(
+    90deg,
+    var(--temporal-forward-glow) 0%,
+    var(--temporal-forward-glow) 30%,
+    transparent 100%
+  ) !important;
+  box-shadow: inset 4px 0 12px var(--temporal-forward-glow);
+}
+
+.temporal-nav-forward.active .nav-temporal-icon {
+  opacity: 1;
+  color: var(--temporal-forward-bright);
+  text-shadow: 0 0 10px var(--temporal-forward);
+  animation: pulse-icon 2s ease-in-out infinite;
+}
+
+.temporal-nav-forward.active .nav-label {
+  color: var(--temporal-forward);
+}
+
+.temporal-nav-forward.active .nav-text-img {
+  filter: invert(0.5) sepia(1) saturate(5) hue-rotate(-10deg) brightness(1.1) !important;
+}
+
+/* Backward (Revert/Restore) - Blue */
+.temporal-nav-backward .nav-temporal-icon {
+  color: var(--temporal-backward);
+}
+
+.temporal-nav-backward:hover {
+  border-left-color: var(--temporal-backward-soft) !important;
+}
+
+.temporal-nav-backward.active {
+  border-left: 3px solid var(--temporal-backward) !important;
+  background: linear-gradient(
+    90deg,
+    var(--temporal-backward-glow) 0%,
+    var(--temporal-backward-glow) 30%,
+    transparent 100%
+  ) !important;
+  box-shadow: inset 4px 0 12px var(--temporal-backward-glow);
+}
+
+.temporal-nav-backward.active .nav-temporal-icon {
+  opacity: 1;
+  color: var(--temporal-backward-bright);
+  text-shadow: 0 0 10px var(--temporal-backward);
+  animation: pulse-icon 2s ease-in-out infinite;
+}
+
+.temporal-nav-backward.active .nav-label {
+  color: var(--temporal-backward);
+}
+
+.temporal-nav-backward.active .nav-text-img {
+  filter: invert(0.5) sepia(1) saturate(5) hue-rotate(170deg) brightness(1.1) !important;
+}
+
+/* Light theme adjustments for nav text images */
+[data-theme="light"] .temporal-nav-forward.active .nav-text-img {
+  filter: sepia(1) saturate(3) hue-rotate(-20deg) brightness(0.7) !important;
+}
+
+[data-theme="light"] .temporal-nav-backward.active .nav-text-img {
+  filter: sepia(1) saturate(3) hue-rotate(170deg) brightness(0.7) !important;
+}
+
+/* Pulsing animation for active temporal icons */
+@keyframes pulse-icon {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.1);
+  }
+}
+
+/* ============================================
+   Sidebar Footer (Theme Toggle)
+   ============================================ */
+
+.sidebar-footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-primary);
+  display: flex;
+  justify-content: center;
+  position: relative;
+}
+
+/* Decorative divider above footer */
+.sidebar-footer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--chrome-primary) 50%,
+    transparent 100%
+  );
+  opacity: 0.3;
+}
+
+/* ============================================
+   Main Content Area
+   ============================================ */
+
+.content {
+  flex: 1;
+  overflow: auto;
+  padding: 32px;
+  background: var(--bg-primary);
+}
+
+/* ============================================
+   View Headers
+   ============================================ */
+
+.view-header {
+  margin-bottom: 28px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-primary);
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.view-header-content {
+  flex: 1;
+}
+
+/* Turnstile corner accent */
+.view-header::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 40px;
+  height: 1px;
+  background: var(--chrome-primary);
+  opacity: 0.6;
+}
+
+.view-header h2 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 32px;
+  font-weight: 400;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+/* SATOR styled headers - enhanced etched effect */
+.view-header h2.sator-etched {
+  font-size: 36px;
+  letter-spacing: 0.2em;
+  margin-bottom: 8px;
+}
+
+/* Header text images for INVERT/REVERT */
+.header-text-img {
+  height: 32px;
+  width: auto;
+  /* Invert black to light for dark theme + carved effect */
+  filter: invert(0.85) sepia(0.15) brightness(1.05) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+  opacity: 0.95;
+}
+
+[data-theme="light"] .header-text-img {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+  opacity: 0.9;
+}
+
+/* Temporal color tinting for headers */
+.mode-forward .header-text-img {
+  filter: invert(0.85) sepia(0.3) saturate(1.5) hue-rotate(-10deg) brightness(1.05) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+}
+
+.mode-backward .header-text-img {
+  filter: invert(0.85) sepia(0.3) saturate(1.5) hue-rotate(170deg) brightness(1.05) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+}
+
+[data-theme="light"] .mode-forward .header-text-img {
+  filter: sepia(0.4) saturate(2) hue-rotate(-20deg) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+}
+
+[data-theme="light"] .mode-backward .header-text-img {
+  filter: sepia(0.3) saturate(1.5) hue-rotate(170deg) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+}
+
+.view-header .view-subtitle {
+  font-family: 'Bebas Neue', sans-serif;
+  color: var(--text-secondary);
+  font-size: 14px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.view-header .view-subtitle.tactical-readout {
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+/* ============================================
+   Temporal Direction Styling for Views
+   ============================================ */
+
+/* Queue view - Invert/Stash (offload) - RED */
+.queue-view .view-header::after {
+  background: linear-gradient(90deg, var(--temporal-forward) 0%, var(--temporal-forward-soft) 100%);
+  box-shadow: 0 0 10px var(--temporal-forward-glow);
+  height: 2px;
+  width: 60px;
+}
+
+/* Catalog view - Revert/Retrieve (restore) - BLUE */
+.catalog-view .view-header::after {
+  background: linear-gradient(90deg, var(--temporal-backward) 0%, var(--temporal-backward-soft) 100%);
+  box-shadow: 0 0 10px var(--temporal-backward-glow);
+  height: 2px;
+  width: 60px;
+}
+
+/* ============================================
+   Scrollbar Styling
+   ============================================ */
+
+.content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.content::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+.content::-webkit-scrollbar-thumb {
+  background: var(--border-primary);
+  border-radius: 4px;
+}
+
+.content::-webkit-scrollbar-thumb:hover {
+  background: var(--chrome-tertiary);
+}

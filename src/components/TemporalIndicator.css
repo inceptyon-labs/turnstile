@@ -1,0 +1,80 @@
+/**
+ * TemporalIndicator Component Styles
+ * Additional styles beyond base theme
+ */
+
+/* Rotor center marker */
+.rotor-center {
+  width: 4px;
+  height: 4px;
+  background: var(--chrome-primary);
+  border-radius: 50%;
+}
+
+/* Size variants for spinner */
+.rotas-spinner-sm {
+  width: 24px;
+  height: 24px;
+}
+
+.rotas-spinner-sm::before {
+  font-size: 4px;
+}
+
+.rotas-spinner-sm::after {
+  width: 20px;
+  height: 20px;
+}
+
+.rotas-spinner-lg {
+  width: 64px;
+  height: 64px;
+}
+
+.rotas-spinner-lg::before {
+  font-size: 8px;
+}
+
+.rotas-spinner-lg::after {
+  width: 56px;
+  height: 56px;
+}
+
+/* No shimmer variant */
+.progress-fill-forward.no-shimmer::after,
+.progress-fill-backward.no-shimmer::after {
+  display: none;
+}
+
+/* Hover effects for the indicator */
+.temporal-indicator:hover .temporal-rotor {
+  box-shadow: 0 0 12px var(--chrome-glow);
+}
+
+/* Pulse animation for active direction */
+.temporal-direction.active {
+  animation: direction-pulse 2s ease-in-out infinite;
+}
+
+@keyframes direction-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+/* Badge hover effect */
+.temporal-badge:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.temporal-badge-forward:hover {
+  box-shadow: 0 2px 8px var(--temporal-forward-glow);
+}
+
+.temporal-badge-backward:hover {
+  box-shadow: 0 2px 8px var(--temporal-backward-glow);
+}

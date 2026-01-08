@@ -1,0 +1,685 @@
+/* ============================================
+   Settings View - The Control Room
+   Chrome/metallic accents for configuration
+   ============================================ */
+
+.settings-view {
+  max-width: 600px;
+}
+
+/* ============================================
+   Settings Sections - Turnstile Frame
+   ============================================ */
+
+.settings-section {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  padding: 20px;
+  margin-bottom: 24px;
+  position: relative;
+}
+
+/* Turnstile corner accent */
+.settings-section::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 12px;
+  height: 12px;
+  border-left: 2px solid var(--chrome-primary);
+  border-top: 2px solid var(--chrome-primary);
+  opacity: 0.4;
+}
+
+.settings-section h3 {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  padding-left: 8px;
+  border-left: 2px solid var(--chrome-primary);
+  border-bottom: 1px solid var(--border-primary);
+}
+
+/* ============================================
+   Setting Rows
+   ============================================ */
+
+.setting-row {
+  margin-bottom: 16px;
+}
+
+.setting-row:last-child {
+  margin-bottom: 0;
+}
+
+.setting-row label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.setting-row input[type="text"],
+.setting-row select {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  color: var(--text-primary);
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 12px;
+  transition: all 0.2s;
+}
+
+.setting-row input[type="text"]:focus,
+.setting-row select:focus {
+  outline: none;
+  border-color: var(--chrome-primary);
+  box-shadow: 0 0 0 2px var(--chrome-glow);
+}
+
+.setting-hint {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 6px;
+}
+
+.setting-hint code {
+  background: var(--bg-primary);
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 10px;
+  border: 1px solid var(--border-primary);
+}
+
+/* ============================================
+   Checkbox Labels
+   ============================================ */
+
+.checkbox-label {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: auto;
+  padding: 0;
+  accent-color: var(--chrome-primary);
+}
+
+/* ============================================
+   Loading & Error States
+   ============================================ */
+
+.settings-loading {
+  color: var(--text-secondary);
+  text-align: center;
+  padding: 40px 20px;
+}
+
+.settings-error {
+  text-align: center;
+  padding: 40px 20px;
+}
+
+.settings-error p {
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+/* ============================================
+   Messages
+   ============================================ */
+
+.settings-message {
+  padding: 12px 16px;
+  border-radius: 2px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+
+.settings-error-message {
+  background: rgba(139, 66, 68, 0.15);
+  color: var(--status-error);
+  border: 1px solid rgba(139, 66, 68, 0.3);
+  border-left: 3px solid var(--status-error);
+}
+
+.settings-success-message {
+  background: rgba(74, 118, 78, 0.15);
+  color: var(--status-success);
+  border: 1px solid rgba(74, 118, 78, 0.3);
+  border-left: 3px solid var(--status-success);
+}
+
+/* ============================================
+   Actions
+   ============================================ */
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+/* ============================================
+   Logs Section (in Settings)
+   ============================================ */
+
+.logs-section {
+  margin-top: 24px;
+}
+
+.logs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.logs-header h3 {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.logs-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.logs-container {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  max-height: 300px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+}
+
+.logs-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.logs-list {
+  padding: 8px;
+}
+
+.log-entry {
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  padding: 2px 4px;
+  border-radius: 2px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.log-info {
+  color: var(--text-secondary);
+}
+
+.log-warn {
+  color: var(--status-warning);
+  background: rgba(178, 134, 70, 0.1);
+}
+
+.log-error {
+  color: var(--status-error);
+  background: rgba(139, 66, 68, 0.1);
+}
+
+.log-debug {
+  color: var(--text-muted);
+}
+
+/* ============================================
+   Passphrase Management - T644
+   ============================================ */
+
+.passphrase-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-primary);
+}
+
+.passphrase-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.passphrase-header span {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.passphrase-form {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  padding: 16px;
+  margin-bottom: 12px;
+  border-left: 2px solid var(--chrome-primary);
+}
+
+.passphrase-form .setting-row {
+  margin-bottom: 12px;
+}
+
+.passphrase-form .setting-row:last-of-type {
+  margin-bottom: 12px;
+}
+
+.passphrase-form input[type="text"],
+.passphrase-form input[type="password"] {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  color: var(--text-primary);
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 12px;
+}
+
+.passphrase-form input[type="text"]:focus,
+.passphrase-form input[type="password"]:focus {
+  outline: none;
+  border-color: var(--chrome-primary);
+  box-shadow: 0 0 0 2px var(--chrome-glow);
+}
+
+.passphrase-form .btn {
+  margin-bottom: 8px;
+}
+
+.passphrase-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.passphrase-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  padding: 10px 12px;
+}
+
+.passphrase-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.passphrase-icon {
+  font-size: 14px;
+  color: var(--chrome-primary);
+}
+
+.passphrase-empty {
+  font-size: 13px;
+  color: var(--text-secondary);
+  opacity: 0.7;
+  text-align: center;
+  padding: 16px;
+}
+
+/* ============================================
+   About Dialog - T803
+   ============================================ */
+
+.about-section {
+  border-top: 1px solid var(--border-primary);
+  padding-top: 24px;
+}
+
+.dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+
+.dialog {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  padding: 24px;
+  width: 100%;
+  max-width: 420px;
+  box-shadow: var(--shadow-lg);
+  position: relative;
+}
+
+/* Turnstile frame corners */
+.dialog::before,
+.dialog::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--chrome-primary);
+  opacity: 0.5;
+}
+
+.dialog::before {
+  top: 8px;
+  left: 8px;
+  border-right: none;
+  border-bottom: none;
+}
+
+.dialog::after {
+  bottom: 8px;
+  right: 8px;
+  border-left: none;
+  border-top: none;
+}
+
+.about-dialog {
+  text-align: center;
+}
+
+.about-header {
+  margin-bottom: 24px;
+}
+
+.about-header h2 {
+  font-size: 24px;
+  margin-bottom: 4px;
+  color: var(--chrome-primary);
+}
+
+.about-tagline {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.about-loading {
+  padding: 24px;
+  color: var(--text-secondary);
+}
+
+.about-content {
+  text-align: left;
+}
+
+.about-info-group {
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.about-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.about-label {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.about-value {
+  font-size: 13px;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.about-path {
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 11px;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ============================================
+   Health Checks
+   ============================================ */
+
+.about-health {
+  margin-bottom: 20px;
+}
+
+.about-health-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.about-health-header span:first-child {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.health-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.health-badge.healthy {
+  background: rgba(74, 118, 78, 0.2);
+  color: var(--status-success);
+}
+
+.health-badge.unhealthy {
+  background: rgba(139, 66, 68, 0.2);
+  color: var(--status-error);
+}
+
+.health-checks {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+}
+
+.health-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.health-indicator {
+  font-weight: bold;
+}
+
+.health-item.ok .health-indicator {
+  color: var(--status-success);
+}
+
+.health-item.error .health-indicator {
+  color: var(--status-error);
+}
+
+/* ============================================
+   About Footer
+   ============================================ */
+
+.about-footer {
+  text-align: center;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-primary);
+}
+
+.about-footer p {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-bottom: 4px;
+}
+
+.about-copyright {
+  opacity: 0.7;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+/* ============================================
+   Export/Import - T804
+   ============================================ */
+
+.export-import-actions {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+/* ============================================
+   App Mode Radio Group - T703
+   ============================================ */
+
+.radio-group-horizontal {
+  display: flex;
+  gap: 12px;
+}
+
+.radio-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  cursor: pointer;
+  flex: 1;
+  transition: all 0.2s;
+}
+
+.radio-option:hover {
+  border-color: var(--chrome-primary);
+  background: var(--chrome-glow);
+}
+
+.radio-option:has(input:checked) {
+  border-color: var(--chrome-primary);
+  background: var(--chrome-glow);
+  border-left: 3px solid var(--chrome-primary);
+}
+
+.radio-option:has(input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.radio-option input[type="radio"] {
+  margin-top: 2px;
+  accent-color: var(--chrome-primary);
+}
+
+.radio-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.radio-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.radio-desc {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+/* ============================================
+   Buttons
+   ============================================ */
+
+.btn {
+  padding: 10px 20px;
+  border-radius: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid transparent;
+}
+
+.btn-primary {
+  background: var(--chrome-primary);
+  color: var(--bg-primary);
+  border-color: var(--chrome-primary);
+}
+
+.btn-primary:hover {
+  background: var(--chrome-secondary);
+  border-color: var(--chrome-secondary);
+}
+
+.btn-secondary {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+}
+
+.btn-secondary:hover {
+  background: var(--bg-elevated);
+  border-color: var(--chrome-primary);
+}
+
+.btn-small {
+  padding: 6px 12px;
+  font-size: 11px;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

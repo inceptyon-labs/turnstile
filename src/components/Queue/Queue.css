@@ -1,0 +1,872 @@
+/* ============================================
+   Queue View - Forward Through Time (Offload)
+   Red/warm tones indicate forward temporal movement
+   ============================================ */
+
+.queue-view {
+  max-width: 800px;
+}
+
+/* ============================================
+   Drop Zone - "The Turnstile" Entry Point
+   ============================================ */
+
+.drop-zone {
+  border: 1px dashed var(--border-primary);
+  border-radius: 2px;
+  padding: 48px;
+  text-align: center;
+  margin-bottom: 32px;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-secondary);
+}
+
+/* Turnstile corner accents */
+.drop-zone::before,
+.drop-zone::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--chrome-primary);
+  opacity: 0.4;
+  transition: opacity 0.3s;
+}
+
+.drop-zone::before {
+  top: 8px;
+  left: 8px;
+  border-right: none;
+  border-bottom: none;
+}
+
+.drop-zone::after {
+  bottom: 8px;
+  right: 8px;
+  border-left: none;
+  border-top: none;
+}
+
+/* Forward temporal glow on hover */
+.drop-zone:hover,
+.drop-zone-active {
+  border-color: var(--temporal-forward);
+  border-style: solid;
+  background: var(--temporal-forward-glow);
+  box-shadow: 0 0 24px var(--temporal-forward-glow);
+}
+
+.drop-zone:hover::before,
+.drop-zone:hover::after,
+.drop-zone-active::before,
+.drop-zone-active::after {
+  border-color: var(--temporal-forward);
+  opacity: 0.7;
+}
+
+.drop-zone-active {
+  animation: pulse-forward 2s ease-in-out infinite;
+}
+
+@keyframes pulse-forward {
+  0%, 100% {
+    border-color: var(--temporal-forward);
+    box-shadow: 0 0 24px var(--temporal-forward-glow);
+  }
+  50% {
+    border-color: var(--temporal-forward-soft);
+    box-shadow: 0 0 32px var(--temporal-forward-glow);
+  }
+}
+
+.drop-zone-content {
+  pointer-events: none;
+  position: relative;
+  z-index: 1;
+}
+
+.drop-icon {
+  font-size: 48px;
+  color: var(--text-tertiary);
+  margin-bottom: 12px;
+  transition: all 0.3s;
+}
+
+.drop-zone:hover .drop-icon,
+.drop-zone-active .drop-icon {
+  color: var(--temporal-forward);
+  transform: translateY(4px);
+}
+
+.drop-text {
+  font-size: 15px;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+.drop-subtext {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* ============================================
+   Queue Sections with Turnstile Frame
+   ============================================ */
+
+.queue-section {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  padding: 20px;
+  margin-bottom: 20px;
+  position: relative;
+}
+
+/* Turnstile corner accent */
+.queue-section::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 12px;
+  height: 12px;
+  border-left: 2px solid var(--chrome-primary);
+  border-top: 2px solid var(--chrome-primary);
+  opacity: 0.4;
+}
+
+.queue-section h3 {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  margin-bottom: 16px;
+  padding-left: 8px;
+  border-left: 2px solid var(--chrome-primary);
+}
+
+.completed-section {
+  opacity: 0.7;
+}
+
+.queue-empty {
+  text-align: center;
+  padding: 32px;
+  color: var(--text-tertiary);
+}
+
+.queue-empty p {
+  margin-bottom: 4px;
+}
+
+.queue-empty-hint {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+/* ============================================
+   Job Cards - Active Transfers
+   ============================================ */
+
+.job-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.job-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  padding: 16px;
+  transition: all 0.2s;
+  position: relative;
+}
+
+/* Active - Forward temporal indicator (red) */
+.job-card.status-active {
+  border-left: 3px solid var(--temporal-forward);
+  background: var(--temporal-forward-glow);
+}
+
+.job-card.status-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--temporal-forward);
+  box-shadow: 0 0 8px var(--temporal-forward);
+}
+
+.job-card.status-paused {
+  border-left: 3px solid var(--text-tertiary);
+  opacity: 0.8;
+}
+
+.job-card.status-complete {
+  border-left: 3px solid var(--status-success);
+  opacity: 0.7;
+}
+
+.job-card.status-failed {
+  border-left: 3px solid var(--status-error);
+  opacity: 0.8;
+}
+
+.job-card.status-canceled {
+  border-left: 3px solid var(--text-muted);
+  opacity: 0.6;
+}
+
+.job-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+/* Expand/collapse button - larger for easier interaction */
+.job-expand-btn {
+  background: none;
+  border: none;
+  color: var(--text-tertiary);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 6px 8px;
+  transition: all 0.2s ease;
+  line-height: 1;
+  border-radius: 2px;
+}
+
+.job-expand-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+}
+
+.job-expand-btn.expanded {
+  transform: rotate(90deg);
+  color: var(--temporal-forward);
+}
+
+.job-title {
+  flex: 1;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.job-speed {
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--temporal-forward);
+  background: var(--temporal-forward-glow);
+  padding: 3px 10px;
+  border-radius: 2px;
+  letter-spacing: 0.02em;
+}
+
+.job-mode {
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--bg-tertiary);
+  padding: 2px 8px;
+  border-radius: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ============================================
+   Progress Bars - Forward Movement
+   ============================================ */
+
+.job-progress {
+  margin-bottom: 12px;
+}
+
+.progress-bar {
+  height: 12px;
+  background: var(--bg-tertiary);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 8px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--temporal-forward-soft) 0%,
+    var(--temporal-forward) 50%,
+    var(--temporal-forward-bright) 100%
+  );
+  transition: width 0.3s ease;
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 0 12px var(--temporal-forward-glow),
+    0 0 20px var(--temporal-forward-glow);
+}
+
+/* Shimmer effect for active transfers */
+.status-active .progress-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.2) 50%,
+    transparent 100%
+  );
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.status-complete .progress-fill {
+  background: var(--status-success);
+}
+
+.status-failed .progress-fill {
+  background: var(--status-error);
+}
+
+/* ============================================
+   Verifying State - "Temporal Integrity Check"
+   Uses backward (blue) colors to indicate
+   the turnstile is checking what passed through
+   ============================================ */
+
+.progress-verifying .progress-fill {
+  background: linear-gradient(
+    90deg,
+    var(--temporal-backward-soft) 0%,
+    var(--temporal-backward) 50%,
+    var(--temporal-backward-bright) 100%
+  );
+  box-shadow:
+    0 0 12px var(--temporal-backward-glow),
+    0 0 20px var(--temporal-backward-glow);
+}
+
+.progress-verifying .progress-fill::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(100, 200, 255, 0.3) 50%,
+    transparent 100%
+  );
+  animation: shimmer-reverse 1.5s ease-in-out infinite;
+}
+
+@keyframes shimmer-reverse {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+.verifying-label {
+  color: var(--temporal-backward);
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  animation: pulse-verify 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-verify {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+/* ============================================
+   Finalizing State - "Temporal Anchor Lock"
+   Progress bar fills from right to left (uses marginLeft: auto)
+   Uses backward (blue) colors - data anchoring to storage
+   ============================================ */
+
+.progress-finalizing .progress-fill,
+.progress-finalizing .progress-fill-reverse {
+  background: linear-gradient(
+    270deg, /* Reverse gradient direction */
+    var(--temporal-backward-soft) 0%,
+    var(--temporal-backward) 50%,
+    var(--temporal-backward-bright) 100%
+  );
+  box-shadow:
+    0 0 12px var(--temporal-backward-glow),
+    0 0 24px var(--temporal-backward-glow);
+  transition: width 0.1s linear; /* Smooth countdown */
+}
+
+.progress-finalizing .progress-fill-reverse::after {
+  background: linear-gradient(
+    270deg,
+    transparent 0%,
+    rgba(100, 200, 255, 0.4) 50%,
+    transparent 100%
+  );
+  animation: shimmer-countdown 1s ease-in-out infinite;
+}
+
+@keyframes shimmer-countdown {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+.finalizing-label {
+  color: var(--temporal-backward);
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  animation: pulse-finalize 1s ease-in-out infinite;
+}
+
+@keyframes pulse-finalize {
+  0%, 100% { opacity: 1; text-shadow: 0 0 8px var(--temporal-backward-glow); }
+  50% { opacity: 0.7; text-shadow: 0 0 12px var(--temporal-backward-glow); }
+}
+
+.progress-text {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* ============================================
+   Job Details - Expandable Section
+   ============================================ */
+
+.job-details {
+  background: var(--bg-tertiary);
+  border-radius: 2px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-left: 2px solid var(--temporal-forward-muted);
+}
+
+.job-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.job-detail-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.job-detail-row:first-child {
+  padding-top: 0;
+}
+
+.job-detail-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+  margin-right: 12px;
+}
+
+.job-detail-value {
+  font-size: 12px;
+  color: var(--text-primary);
+  text-align: right;
+  word-break: break-all;
+}
+
+.job-detail-path {
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 11px;
+  color: var(--text-secondary);
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.job-detail-mono {
+  font-family: 'SF Mono', 'Monaco', monospace;
+  color: var(--text-tertiary);
+}
+
+/* ============================================
+   Job Error Message
+   ============================================ */
+
+.job-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: rgba(139, 66, 68, 0.1);
+  border: 1px solid rgba(139, 66, 68, 0.3);
+  border-left: 3px solid var(--status-error);
+  border-radius: 2px;
+}
+
+.job-error .error-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--status-error);
+  color: var(--bg-primary);
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.job-error .error-message {
+  font-size: 12px;
+  color: var(--status-error);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+/* ============================================
+   Queue Error Banner
+   ============================================ */
+
+.queue-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  background: rgba(139, 66, 68, 0.12);
+  border: 1px solid rgba(139, 66, 68, 0.4);
+  border-left: 4px solid var(--status-error);
+  border-radius: 2px;
+  position: relative;
+}
+
+.queue-error .error-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--status-error);
+  color: var(--bg-primary);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.queue-error .error-message {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.queue-error .error-dismiss {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: var(--text-tertiary);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px 8px;
+  transition: color 0.2s;
+}
+
+.queue-error .error-dismiss:hover {
+  color: var(--text-primary);
+}
+
+/* ============================================
+   Job Actions
+   ============================================ */
+
+.job-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* ============================================
+   Dialog - Modal Overlay
+   ============================================ */
+
+.dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+
+.dialog {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  padding: 24px;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: var(--shadow-lg);
+  position: relative;
+}
+
+/* Turnstile frame corners */
+.dialog::before,
+.dialog::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--chrome-primary);
+  opacity: 0.5;
+}
+
+.dialog::before {
+  top: 8px;
+  left: 8px;
+  border-right: none;
+  border-bottom: none;
+}
+
+.dialog::after {
+  bottom: 8px;
+  right: 8px;
+  border-left: none;
+  border-top: none;
+}
+
+.dialog h3 {
+  margin-bottom: 4px;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.dialog-subtitle {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+
+.dialog-form {
+  margin-bottom: 24px;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group > label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.radio-group {
+  display: flex;
+  gap: 12px;
+}
+
+.radio-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 12px 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  flex: 1;
+  transition: all 0.2s;
+}
+
+.radio-label:hover {
+  border-color: var(--chrome-primary);
+}
+
+.radio-label input {
+  margin: 0;
+  accent-color: var(--chrome-primary);
+}
+
+.radio-label input:checked + span {
+  color: var(--chrome-primary);
+}
+
+.radio-hint {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  margin-left: auto;
+}
+
+.text-input {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  color: var(--text-primary);
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 12px;
+}
+
+.text-input:focus {
+  outline: none;
+  border-color: var(--chrome-primary);
+  box-shadow: 0 0 0 2px var(--chrome-glow);
+}
+
+.input-hint {
+  display: block;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 6px;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+/* ============================================
+   Buttons
+   ============================================ */
+
+.btn {
+  padding: 10px 20px;
+  border-radius: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid transparent;
+}
+
+.btn-primary {
+  background: var(--chrome-primary);
+  color: var(--bg-primary);
+  border-color: var(--chrome-primary);
+}
+
+.btn-primary:hover {
+  background: var(--chrome-secondary);
+  border-color: var(--chrome-secondary);
+}
+
+/* Forward action - for offload/start */
+.btn-forward {
+  background: var(--temporal-forward);
+  color: var(--text-primary);
+  border-color: var(--temporal-forward);
+}
+
+.btn-forward:hover {
+  background: var(--temporal-forward-soft);
+}
+
+.btn-secondary {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+}
+
+.btn-secondary:hover {
+  background: var(--bg-elevated);
+  border-color: var(--chrome-primary);
+}
+
+.btn-small {
+  padding: 6px 12px;
+  font-size: 11px;
+}
+
+.btn-danger {
+  color: var(--status-error);
+  background: transparent;
+  border-color: transparent;
+}
+
+.btn-danger:hover {
+  background: rgba(139, 66, 68, 0.15);
+  border-color: var(--status-error);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ============================================
+   Encryption Options
+   ============================================ */
+
+.encryption-options {
+  background: var(--bg-tertiary);
+  border-radius: 2px;
+  padding: 16px;
+  margin-top: -8px;
+  margin-bottom: 16px;
+  border-left: 2px solid var(--chrome-primary);
+}
+
+.encryption-options .form-group {
+  margin-bottom: 12px;
+}
+
+.encryption-options .form-group:last-child {
+  margin-bottom: 0;
+}
+
+.encryption-options .form-group > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-transform: none;
+  font-size: 13px;
+}
+
+.encryption-options .form-group > label > input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--chrome-primary);
+}
+
+.encryption-options .text-input {
+  background: var(--bg-secondary);
+}
+
+.checkbox-hint {
+  margin-left: 24px;
+  display: block;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
