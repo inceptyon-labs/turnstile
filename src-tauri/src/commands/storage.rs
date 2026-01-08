@@ -1,7 +1,8 @@
-//! Storage connection commands for SMB mounting and status checks.
+//! Storage connection commands for SMB mounting, status checks, and directory browsing.
 
 use crate::AppState;
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 use std::process::Command;
 use tauri::State;
 
@@ -127,4 +128,203 @@ pub async fn unmount_smb_share(state: State<'_, AppState>) -> Result<(), String>
             Err(format!("Failed to unmount: {}", e))
         }
     }
+}
+
+/// A single entry (file or directory) in a remote directory listing
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DirectoryEntry {
+    /// Name of the file/folder
+    pub name: String,
+    /// Full path from the SMB root
+    pub path: String,
+    /// Whether this is a directory
+    pub is_dir: bool,
+    /// File size in bytes (0 for directories)
+    pub size: u64,
+    /// Last modified timestamp (Unix epoch seconds)
+    pub modified: Option<i64>,
+}
+
+/// Result of listing a remote directory
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DirectoryListing {
+    /// Current path being listed (relative to SMB root)
+    pub path: String,
+    /// Parent path (None if at root)
+    pub parent: Option<String>,
+    /// Entries in this directory
+    pub entries: Vec<DirectoryEntry>,
+}
+
+/// List contents of a directory on the remote storage
+///
+/// `path` is relative to the SMB mount point. Use "/" or "" for root.
+#[tauri::command]
+pub async fn list_remote_directory(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<DirectoryListing, String> {
+    let smb_mount_path = state
+        .db
+        .get_setting("smb_mount_path")
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| "/Volumes/Turnstile".to_string());
+
+    // Verify mount exists
+    if !Path::new(&smb_mount_path).exists() {
+        return Err("Storage not connected. Please mount the SMB share first.".to_string());
+    }
+
+    // Normalize the relative path
+    let rel_path = path.trim_start_matches('/');
+    let full_path = if rel_path.is_empty() {
+        smb_mount_path.clone()
+    } else {
+        format!("{}/{}", smb_mount_path, rel_path)
+    };
+
+    let dir_path = Path::new(&full_path);
+    if !dir_path.exists() {
+        return Err(format!("Directory not found: {}", path));
+    }
+    if !dir_path.is_dir() {
+        return Err(format!("Not a directory: {}", path));
+    }
+
+    tracing::debug!("Listing remote directory: {}", full_path);
+
+    let mut entries = Vec::new();
+
+    let read_dir = std::fs::read_dir(dir_path)
+        .map_err(|e| format!("Failed to read directory: {}", e))?;
+
+    for entry_result in read_dir {
+        let entry = match entry_result {
+            Ok(e) => e,
+            Err(e) => {
+                tracing::warn!("Skipping unreadable entry: {}", e);
+                continue;
+            }
+        };
+
+        let name = entry.file_name().to_string_lossy().to_string();
+
+        // Skip hidden files and system files
+        if name.starts_with('.') || name.starts_with("._") {
+            continue;
+        }
+
+        let metadata = match entry.metadata() {
+            Ok(m) => m,
+            Err(e) => {
+                tracing::warn!("Skipping entry with unreadable metadata: {}", e);
+                continue;
+            }
+        };
+
+        let is_dir = metadata.is_dir();
+        let size = if is_dir { 0 } else { metadata.len() };
+
+        let modified = metadata
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as i64);
+
+        let entry_rel_path = if rel_path.is_empty() {
+            name.clone()
+        } else {
+            format!("{}/{}", rel_path, name)
+        };
+
+        entries.push(DirectoryEntry {
+            name,
+            path: entry_rel_path,
+            is_dir,
+            size,
+            modified,
+        });
+    }
+
+    // Sort: directories first, then alphabetically
+    entries.sort_by(|a, b| {
+        match (a.is_dir, b.is_dir) {
+            (true, false) => std::cmp::Ordering::Less,
+            (false, true) => std::cmp::Ordering::Greater,
+            _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        }
+    });
+
+    // Calculate parent path
+    let parent = if rel_path.is_empty() {
+        None
+    } else {
+        let p = Path::new(rel_path);
+        p.parent()
+            .map(|pp| pp.to_string_lossy().to_string())
+            .or(Some(String::new()))
+    };
+
+    Ok(DirectoryListing {
+        path: if rel_path.is_empty() { "/".to_string() } else { format!("/{}", rel_path) },
+        parent,
+        entries,
+    })
+}
+
+/// Create a new directory on the remote storage
+///
+/// `path` is relative to the SMB mount point.
+#[tauri::command]
+pub async fn create_remote_directory(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<DirectoryEntry, String> {
+    let smb_mount_path = state
+        .db
+        .get_setting("smb_mount_path")
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| "/Volumes/Turnstile".to_string());
+
+    // Verify mount exists
+    if !Path::new(&smb_mount_path).exists() {
+        return Err("Storage not connected. Please mount the SMB share first.".to_string());
+    }
+
+    // Normalize the path
+    let rel_path = path.trim_start_matches('/');
+    if rel_path.is_empty() {
+        return Err("Cannot create root directory".to_string());
+    }
+
+    let full_path = format!("{}/{}", smb_mount_path, rel_path);
+    let dir_path = Path::new(&full_path);
+
+    // Check if already exists
+    if dir_path.exists() {
+        return Err(format!("Directory already exists: {}", path));
+    }
+
+    tracing::info!("Creating remote directory: {}", full_path);
+
+    // Create the directory (and parents if needed)
+    std::fs::create_dir_all(dir_path)
+        .map_err(|e| format!("Failed to create directory: {}", e))?;
+
+    // Return the new entry
+    let name = dir_path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| rel_path.to_string());
+
+    Ok(DirectoryEntry {
+        name,
+        path: format!("/{}", rel_path),
+        is_dir: true,
+        size: 0,
+        modified: Some(std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0)),
+    })
 }

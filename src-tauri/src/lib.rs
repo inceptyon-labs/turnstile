@@ -123,6 +123,8 @@ pub fn run() {
             commands::storage::get_storage_status,
             commands::storage::mount_smb_share,
             commands::storage::unmount_smb_share,
+            commands::storage::list_remote_directory,
+            commands::storage::create_remote_directory,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

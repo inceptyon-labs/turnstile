@@ -5,6 +5,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
 import { formatBytes } from '../../utils/format';
 import { TemporalIndicator } from '../TemporalIndicator';
+import RemoteBrowser from '../RemoteBrowser/RemoteBrowser';
 import './Queue.css';
 
 // Types matching Rust backend
@@ -101,12 +102,13 @@ function Queue() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // Track per-item progress: { [job_id]: { [item_id]: ItemProgress } }
   const [itemProgress, setItemProgress] = useState<Record<string, Record<string, ItemProgress>>>({});
+  const [selectedDestPath, setSelectedDestPath] = useState<string | null>(null);
+  const [smbMountPath, setSmbMountPath] = useState<string>('/Volumes/Turnstile');
   const [jobSettings, setJobSettings] = useState({
     mode: 'copy' as 'copy' | 'move',
     encrypt: false,
     passphrase: '',
     obfuscateFilenames: false,
-    destTemplate: '{root}/{device}/{yyyy}/{mm}/{source_relpath}',
   });
 
   // Load jobs function - defined with useCallback for event handler
@@ -119,9 +121,20 @@ function Queue() {
     }
   }, []);
 
-  // Load jobs on mount
+  // Load jobs and settings on mount
   useEffect(() => {
     loadJobs();
+
+    // Load SMB mount path from storage status
+    const loadStorageSettings = async () => {
+      try {
+        const status = await invoke<{ smb_mount_path: string }>('get_storage_status');
+        setSmbMountPath(status.smb_mount_path);
+      } catch (err) {
+        console.error('Failed to load storage settings:', err);
+      }
+    };
+    loadStorageSettings();
   }, [loadJobs]);
 
   // Subscribe to Tauri events - backend emits all events on 'app_event' channel
@@ -302,13 +315,24 @@ function Queue() {
 
   const handleCreateJob = async () => {
     if (pendingFiles.length === 0) return;
+    if (!selectedDestPath) {
+      setErrorMessage('Please select a destination folder first');
+      return;
+    }
 
     setErrorMessage(null); // Clear any previous errors
 
     try {
+      // Construct destination template from selected path
+      // selectedDestPath is relative to SMB mount (e.g., "/My Backups" or "/2025/01")
+      // We build: {smbMountPath}{selectedDestPath}/{source_relpath}
+      const destTemplate = selectedDestPath === '/'
+        ? `${smbMountPath}/{source_relpath}`
+        : `${smbMountPath}${selectedDestPath}/{source_relpath}`;
+
       const request: CreateJobRequest = {
         source_paths: pendingFiles,
-        dest_template: jobSettings.destTemplate,
+        dest_template: destTemplate,
         mode: jobSettings.mode,
         backend_pref: 'auto',
         encrypt: jobSettings.encrypt,
@@ -440,19 +464,43 @@ function Queue() {
         <TemporalIndicator direction="forward" compact />
       </div>
 
-      {/* Drop zone - Tauri handles drag-drop events globally via onDragDropEvent */}
-      <div
-        className={`drop-zone ${isDragging ? 'drop-zone-active' : ''}`}
-        onClick={handleBrowseClick}
-        onKeyDown={handleDropZoneKeyDown}
-        role="button"
-        tabIndex={0}
-        aria-label="Drop zone for file upload. Click to browse files."
-      >
-        <div className="drop-zone-content">
-          <div className="drop-icon">{isDragging ? '▼' : '▶'}</div>
-          <p className="drop-text sator-text">{isDragging ? 'Release to Invert' : 'Drop Files to Invert'}</p>
-          <p className="drop-subtext">or click to browse</p>
+      {/* File Explorer + Drop Zone Layout */}
+      <div className="invert-layout">
+        {/* Remote folder browser */}
+        <div className="browser-panel">
+          <h3 className="panel-title">Select Destination</h3>
+          <RemoteBrowser
+            onSelect={setSelectedDestPath}
+            selectedPath={selectedDestPath}
+          />
+        </div>
+
+        {/* Drop zone - Tauri handles drag-drop events globally via onDragDropEvent */}
+        <div
+          className={`drop-zone ${isDragging ? 'drop-zone-active' : ''} ${!selectedDestPath ? 'drop-zone-disabled' : ''}`}
+          onClick={selectedDestPath ? handleBrowseClick : undefined}
+          onKeyDown={selectedDestPath ? handleDropZoneKeyDown : undefined}
+          role="button"
+          tabIndex={selectedDestPath ? 0 : -1}
+          aria-label={selectedDestPath ? "Drop zone for file upload. Click to browse files." : "Select a destination folder first"}
+          aria-disabled={!selectedDestPath}
+        >
+          <div className="drop-zone-content">
+            {selectedDestPath ? (
+              <>
+                <div className="drop-icon">{isDragging ? '▼' : '▶'}</div>
+                <p className="drop-text sator-text">{isDragging ? 'Release to Invert' : 'Drop Files to Invert'}</p>
+                <p className="drop-subtext">into {selectedDestPath}</p>
+                <p className="drop-hint">or click to browse</p>
+              </>
+            ) : (
+              <>
+                <div className="drop-icon drop-icon-disabled">←</div>
+                <p className="drop-text">Select a Folder First</p>
+                <p className="drop-subtext">Browse folders on the left to choose destination</p>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -623,16 +671,11 @@ function Queue() {
               )}
 
               <div className="form-group">
-                <label htmlFor="dest-template-input">Destination Template</label>
-                <input
-                  id="dest-template-input"
-                  type="text"
-                  value={jobSettings.destTemplate}
-                  onChange={(e) => setJobSettings({ ...jobSettings, destTemplate: e.target.value })}
-                  className="text-input"
-                  aria-describedby="dest-template-hint"
-                />
-                <span className="input-hint" id="dest-template-hint">Variables: {'{root}'}, {'{device}'}, {'{yyyy}'}, {'{mm}'}, {'{dd}'}, {'{source_relpath}'}</span>
+                <label>Destination</label>
+                <div className="dest-display">
+                  <span className="dest-path">{selectedDestPath || '/'}</span>
+                </div>
+                <span className="input-hint">Files will be uploaded to this folder</span>
               </div>
             </div>
 

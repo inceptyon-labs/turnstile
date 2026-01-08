@@ -1,0 +1,261 @@
+/* ============================================
+   Remote Browser - File Explorer Style
+   Uses the ancient stone theme
+   ============================================ */
+
+.remote-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  min-height: 250px;
+}
+
+/* Breadcrumbs */
+.browser-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-tertiary);
+  border-radius: 2px;
+  font-size: 0.85rem;
+}
+
+.breadcrumb-item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.breadcrumb-link {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  border-radius: 2px;
+  transition: all 0.15s ease;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.breadcrumb-link:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.breadcrumb-link:disabled {
+  color: var(--chrome-primary);
+  font-weight: 600;
+  cursor: default;
+}
+
+.breadcrumb-sep {
+  color: var(--text-tertiary);
+  user-select: none;
+}
+
+/* Toolbar */
+.browser-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+/* Error */
+.browser-error {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: rgba(144, 72, 64, 0.15);
+  border: 1px solid rgba(144, 72, 64, 0.3);
+  color: var(--status-error);
+  border-radius: 2px;
+  font-size: 0.9rem;
+}
+
+.browser-error button {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  opacity: 0.7;
+  font-size: 1rem;
+}
+
+.browser-error button:hover {
+  opacity: 1;
+}
+
+/* Content area */
+.browser-content {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  min-height: 150px;
+}
+
+.browser-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-secondary);
+}
+
+.browser-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-secondary);
+  text-align: center;
+  padding: 2rem;
+}
+
+.browser-empty p {
+  margin: 0;
+}
+
+.browser-empty-hint {
+  font-size: 0.85rem;
+  opacity: 0.7;
+  margin-top: 0.5rem !important;
+}
+
+/* Directory listing */
+.browser-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.browser-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--border-primary);
+  transition: background 0.15s ease;
+}
+
+.browser-entry:last-child {
+  border-bottom: none;
+}
+
+.browser-entry-dir {
+  cursor: pointer;
+}
+
+.browser-entry-dir:hover {
+  background: var(--bg-elevated);
+}
+
+.browser-entry-dir:focus {
+  outline: none;
+  background: var(--bg-elevated);
+  box-shadow: inset 0 0 0 2px var(--chrome-primary);
+}
+
+.browser-entry-file {
+  opacity: 0.5;
+}
+
+.entry-icon {
+  font-size: 1.1rem;
+  width: 1.5rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.entry-name {
+  flex: 1;
+  font-weight: 500;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-size {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+  min-width: 4.5rem;
+  text-align: right;
+  font-family: 'SF Mono', 'Monaco', monospace;
+}
+
+.entry-meta {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+  min-width: 5rem;
+  text-align: right;
+}
+
+.entry-action {
+  color: var(--text-tertiary);
+  font-weight: bold;
+  transition: transform 0.15s ease;
+}
+
+.browser-entry-dir:hover .entry-action {
+  transform: translateX(4px);
+  color: var(--chrome-primary);
+}
+
+/* Selection indicator */
+.browser-selection {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1rem;
+  background: var(--temporal-forward-glow);
+  border: 1px solid var(--temporal-forward-muted);
+  border-radius: 2px;
+  font-size: 0.85rem;
+}
+
+.selection-label {
+  color: var(--text-secondary);
+}
+
+.selection-path {
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-weight: 600;
+  color: var(--temporal-forward);
+}
+
+/* New Folder Dialog */
+.dialog-small {
+  max-width: 400px;
+}
+
+.form-hint {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-top: 0.5rem;
+  font-family: 'SF Mono', 'Monaco', monospace;
+}
+
+/* Button variants for browser */
+.btn-selected {
+  background: var(--status-success) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--status-success) !important;
+}
+
+.btn-selected:hover {
+  background: var(--status-success) !important;
+  opacity: 0.9;
+}
