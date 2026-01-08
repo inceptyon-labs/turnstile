@@ -472,6 +472,7 @@ function Queue() {
           <RemoteBrowser
             onSelect={setSelectedDestPath}
             selectedPath={selectedDestPath}
+            shareName={smbMountPath.split('/').pop() || 'Storage'}
           />
         </div>
 
