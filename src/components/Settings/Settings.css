@@ -4,7 +4,8 @@
    ============================================ */
 
 .settings-view {
-  max-width: 600px;
+  /* Allow view to expand with window, but keep forms readable */
+  max-width: 800px;
 }
 
 /* ============================================

@@ -395,6 +395,53 @@ impl Database {
         })
     }
 
+    /// Get catalog entries by their destination paths
+    /// Used to identify which files in a remote folder are in the catalog
+    /// Handles SQLite variable limit by chunking queries (max 500 per query)
+    pub fn get_catalog_entries_by_dest_paths(&self, paths: &[String]) -> Result<Vec<CatalogFile>, DbError> {
+        if paths.is_empty() {
+            return Ok(vec![]);
+        }
+
+        // SQLite has a default limit of 999 variables; use 500 to be safe
+        const CHUNK_SIZE: usize = 500;
+        let mut all_results = Vec::new();
+
+        for chunk in paths.chunks(CHUNK_SIZE) {
+            let chunk_results = self.with_conn(|conn| {
+                let placeholders: Vec<&str> = vec!["?"; chunk.len()];
+                let sql = format!(
+                    "SELECT file_id, source_path, dest_path, checksum, size_bytes, offloaded_at, is_encrypted, original_filename
+                     FROM catalog_files
+                     WHERE dest_path IN ({})",
+                    placeholders.join(", ")
+                );
+
+                let mut stmt = conn.prepare(&sql)?;
+                let params: Vec<&dyn rusqlite::ToSql> = chunk.iter().map(|p| p as &dyn rusqlite::ToSql).collect();
+
+                let rows = stmt.query_map(params.as_slice(), |row| {
+                    Ok(CatalogFile {
+                        file_id: row.get(0)?,
+                        source_path: row.get(1)?,
+                        dest_path: row.get(2)?,
+                        checksum: row.get(3)?,
+                        size_bytes: row.get::<_, i64>(4)? as u64,
+                        offloaded_at: row.get(5)?,
+                        is_encrypted: row.get(6)?,
+                        original_filename: row.get(7)?,
+                    })
+                })?;
+
+                rows.collect::<Result<Vec<_>, _>>()
+            })?;
+
+            all_results.extend(chunk_results);
+        }
+
+        Ok(all_results)
+    }
+
     /// Delete a catalog entry by file_id
     /// Returns true if an entry was deleted, false if not found
     pub fn delete_catalog_entry(&self, file_id: &str) -> Result<bool, DbError> {

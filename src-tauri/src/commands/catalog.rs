@@ -126,6 +126,27 @@ pub async fn restore_files(
     Ok(job_id)
 }
 
+/// Look up catalog entries by their destination paths
+/// Used by CatalogBrowser to identify which files in a remote folder are in the catalog
+#[tauri::command]
+pub async fn get_catalog_entries_by_dest_paths(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Result<Vec<CatalogEntry>, String> {
+    if paths.is_empty() {
+        return Ok(vec![]);
+    }
+
+    tracing::debug!("Looking up {} dest paths in catalog", paths.len());
+
+    let results = state
+        .db
+        .get_catalog_entries_by_dest_paths(&paths)
+        .map_err(|e| e.to_string())?;
+
+    Ok(results.into_iter().map(CatalogEntry::from).collect())
+}
+
 /// T503: List all catalog files for tree view browser
 #[tauri::command]
 pub async fn list_catalog_files(

@@ -54,7 +54,7 @@ function AppContent() {
           </li>
           <li>
             <NavLink to="/logs" className={({ isActive }) => isActive ? 'active' : ''}>
-              <span className="nav-label">Event Log</span>
+              <span className="nav-label">Entropy</span>
               <span className="nav-shortcut" aria-hidden="true">⌘4</span>
             </NavLink>
           </li>

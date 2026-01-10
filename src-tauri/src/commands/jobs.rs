@@ -237,6 +237,24 @@ pub async fn create_job(
         tracing::info!("Executor task finished");
     });
 
+    // Log job creation event
+    let file_count = job.items.len();
+    let total_bytes = job.total_bytes();
+    let mode_str = match job.mode {
+        TransferMode::Copy => "copy",
+        TransferMode::Move => "move",
+    };
+    let _ = state.db.log_event(
+        "info",
+        "job",
+        &format!(
+            "Inversion initiated: {} files ({} bytes) in {} mode",
+            file_count, total_bytes, mode_str
+        ),
+        Some(&job_id),
+        None,
+    );
+
     tracing::info!("Started job execution: {}", job_id);
     Ok(job_to_info(&job))
 }

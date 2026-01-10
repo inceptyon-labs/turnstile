@@ -4,7 +4,8 @@
    ============================================ */
 
 .catalog-view {
-  max-width: 1000px;
+  /* Allow view to expand with window */
+  width: 100%;
 }
 
 /* ============================================
@@ -955,4 +956,711 @@
 
 .catalog-list::-webkit-scrollbar-thumb:hover {
   background: var(--chrome-tertiary);
+}
+
+/* ============================================
+   Side-by-Side Revert Layout
+   ============================================ */
+
+.revert-layout {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 24px;
+  margin-top: 16px;
+  max-height: calc(100vh - 320px);
+  min-height: 400px;
+}
+
+.browse-panel {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.revert-panel {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  padding: 20px;
+  position: relative;
+  overflow-y: auto;
+}
+
+/* Turnstile corner accents */
+.browse-panel::before,
+.revert-panel::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 12px;
+  height: 12px;
+  border-left: 2px solid var(--chrome-primary);
+  border-top: 2px solid var(--chrome-primary);
+  opacity: 0.4;
+}
+
+.browse-panel::after,
+.revert-panel::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  width: 12px;
+  height: 12px;
+  border-right: 2px solid var(--chrome-primary);
+  border-bottom: 2px solid var(--chrome-primary);
+  opacity: 0.4;
+}
+
+.panel-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Browse content area */
+.browse-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.browse-content .catalog-content {
+  min-height: auto;
+  border: none;
+  background: transparent;
+}
+
+.browse-content .catalog-content::before {
+  display: none;
+}
+
+/* ============================================
+   Selection Summary
+   ============================================ */
+
+.selection-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--bg-tertiary);
+  border-radius: 2px;
+  margin-bottom: 16px;
+}
+
+.selection-count-large {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--temporal-backward);
+}
+
+.selection-label {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.selection-empty {
+  color: var(--text-tertiary);
+  font-size: 13px;
+  font-style: italic;
+}
+
+/* ============================================
+   Destination Options
+   ============================================ */
+
+.destination-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.destination-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.destination-option:hover {
+  border-color: var(--temporal-backward-muted);
+}
+
+.destination-option.selected {
+  border-color: var(--temporal-backward);
+  background: var(--temporal-backward-glow);
+}
+
+.destination-option input[type="radio"] {
+  margin-top: 2px;
+  accent-color: var(--temporal-backward);
+}
+
+.option-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.option-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.option-desc {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+/* ============================================
+   Destination Drop Zone
+   ============================================ */
+
+.dest-drop-zone {
+  border: 2px dashed var(--border-primary);
+  border-radius: 2px;
+  padding: 20px;
+  margin-bottom: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: var(--bg-tertiary);
+}
+
+.dest-drop-zone:hover {
+  border-color: var(--temporal-backward-muted);
+  background: var(--bg-elevated);
+}
+
+.dest-drop-zone.drop-zone-active {
+  border-color: var(--temporal-backward);
+  background: var(--temporal-backward-glow);
+  border-style: solid;
+}
+
+.dest-drop-zone.has-destination {
+  border-style: solid;
+  border-color: var(--temporal-backward-muted);
+}
+
+.dest-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-tertiary);
+}
+
+.dest-icon-large {
+  width: 32px;
+  height: 32px;
+  opacity: 0.6;
+}
+
+.dest-text {
+  font-size: 12px;
+  text-align: center;
+}
+
+.dest-selected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dest-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--temporal-backward);
+  flex-shrink: 0;
+}
+
+.dest-path {
+  flex: 1;
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 11px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dest-clear {
+  background: none;
+  border: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  padding: 4px 8px;
+  font-size: 16px;
+  line-height: 1;
+  transition: color 0.2s ease;
+}
+
+.dest-clear:hover {
+  color: var(--status-error);
+}
+
+/* ============================================
+   Passphrase Section
+   ============================================ */
+
+.passphrase-section {
+  margin-bottom: 16px;
+}
+
+.passphrase-section label {
+  display: block;
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.passphrase-section .text-input {
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+/* ============================================
+   Revert Button
+   ============================================ */
+
+.btn-revert {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 20px;
+  background: var(--temporal-backward);
+  border: 1px solid var(--temporal-backward);
+  border-radius: 2px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-revert:hover:not(:disabled) {
+  background: var(--temporal-backward-soft);
+  box-shadow: 0 0 16px var(--temporal-backward-glow);
+}
+
+.btn-revert:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-revert .btn-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* ============================================
+   CatalogBrowser - Remote File Browser
+   ============================================ */
+
+.catalog-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.catalog-browser .browser-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-tertiary);
+  border-radius: 2px;
+  font-size: 0.85rem;
+}
+
+.catalog-browser .browser-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+
+.catalog-browser .browser-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 0.5rem;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.catalog-browser .browser-btn:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  border-color: var(--temporal-backward-muted);
+  color: var(--text-primary);
+}
+
+.catalog-browser .browser-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.catalog-browser .btn-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.catalog-browser .toolbar-spacer {
+  flex: 1;
+}
+
+.catalog-browser .browser-error {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: rgba(144, 72, 64, 0.15);
+  border: 1px solid rgba(144, 72, 64, 0.3);
+  color: var(--status-error);
+  border-radius: 2px;
+  font-size: 0.9rem;
+}
+
+.catalog-browser .browser-content {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 2px;
+  min-height: 0;
+}
+
+.catalog-browser .browser-loading,
+.catalog-browser .browser-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  color: var(--text-secondary);
+}
+
+.catalog-browser .browser-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.catalog-browser .browser-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--border-primary);
+  transition: background 0.15s ease;
+}
+
+.catalog-browser .browser-entry:last-child {
+  border-bottom: none;
+}
+
+.catalog-browser .browser-entry-dir {
+  cursor: pointer;
+}
+
+.catalog-browser .browser-entry-dir:hover {
+  background: var(--bg-elevated);
+}
+
+.catalog-browser .entry-icon {
+  width: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.catalog-browser .entry-icon-svg {
+  width: 20px;
+  height: 20px;
+  color: var(--temporal-backward);
+  opacity: 0.8;
+}
+
+.catalog-browser .browser-entry-dir:hover .entry-icon-svg {
+  opacity: 1;
+}
+
+.catalog-browser .browser-entry-file .entry-icon-svg {
+  color: var(--text-tertiary);
+}
+
+.catalog-browser .entry-name {
+  flex: 1;
+  font-weight: 500;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.catalog-browser .entry-size {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+  min-width: 4.5rem;
+  text-align: right;
+  font-family: 'SF Mono', 'Monaco', monospace;
+}
+
+.catalog-browser .entry-meta {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+  min-width: 5rem;
+  text-align: right;
+}
+
+.catalog-browser .entry-action {
+  color: var(--text-muted);
+  font-size: 1.2rem;
+  font-weight: 300;
+  transition: all 0.15s ease;
+  opacity: 0.5;
+}
+
+.catalog-browser .browser-entry-dir:hover .entry-action {
+  transform: translateX(3px);
+  color: var(--temporal-backward);
+  opacity: 1;
+}
+
+/* Catalog files (selectable) */
+.catalog-browser .catalog-file {
+  cursor: pointer;
+}
+
+.catalog-browser .catalog-file:hover {
+  background: var(--bg-elevated);
+}
+
+.catalog-browser .catalog-file.selected {
+  background: var(--temporal-backward-glow);
+  border-left: 3px solid var(--temporal-backward);
+}
+
+.catalog-browser .file-checkbox {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--temporal-backward);
+  flex-shrink: 0;
+}
+
+.catalog-browser .entry-checkbox-placeholder {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* Non-catalog files (greyed out) */
+.catalog-browser .not-in-catalog {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.catalog-browser .encrypted-icon {
+  width: 12px;
+  height: 12px;
+  color: var(--chrome-primary);
+  opacity: 0.8;
+}
+
+/* Breadcrumb styling */
+.catalog-browser .breadcrumb-item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.catalog-browser .breadcrumb-link {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  border-radius: 2px;
+  transition: all 0.15s ease;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.catalog-browser .breadcrumb-link:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.catalog-browser .breadcrumb-link:disabled {
+  color: var(--temporal-backward);
+  font-weight: 600;
+  cursor: default;
+}
+
+.catalog-browser .breadcrumb-sep {
+  color: var(--text-tertiary);
+  user-select: none;
+}
+
+/* ============================================
+   Local Folder Picker
+   ============================================ */
+
+.local-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.local-picker .picker-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.local-drop-zone {
+  border: 2px dashed var(--border-primary);
+  border-radius: 2px;
+  padding: 24px 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: var(--bg-tertiary);
+}
+
+.local-drop-zone:hover {
+  border-color: var(--temporal-backward-muted);
+  background: var(--bg-elevated);
+}
+
+.local-drop-zone.drop-active {
+  border-color: var(--temporal-backward);
+  background: var(--temporal-backward-glow);
+  border-style: solid;
+}
+
+.local-drop-zone.has-path {
+  border-style: solid;
+  border-color: var(--temporal-backward-muted);
+  padding: 12px 16px;
+}
+
+.local-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-tertiary);
+}
+
+.local-icon-large {
+  width: 32px;
+  height: 32px;
+  opacity: 0.6;
+}
+
+.local-text {
+  font-size: 12px;
+  text-align: center;
+}
+
+.local-selected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.local-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--temporal-backward);
+  flex-shrink: 0;
+}
+
+.local-path {
+  flex: 1;
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 11px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.local-clear {
+  background: none;
+  border: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  padding: 4px 8px;
+  font-size: 16px;
+  line-height: 1;
+  transition: color 0.2s ease;
+}
+
+.local-clear:hover {
+  color: var(--status-error);
+}
+
+.local-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.local-actions .browser-btn {
+  flex: 1;
+  justify-content: center;
+}
+
+/* ============================================
+   Responsive Adjustments
+   ============================================ */
+
+@media (max-width: 900px) {
+  .revert-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .revert-panel {
+    order: -1; /* Show destination panel first on mobile */
+  }
 }

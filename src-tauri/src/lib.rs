@@ -41,6 +41,11 @@ pub fn run() {
     let db_path = app_dir.join("turnstile.db");
     let db = Database::open(&db_path).expect("Failed to open database");
 
+    // Log app startup event
+    if let Err(e) = db.log_event("info", "system", "Turnstile initialized - temporal gateway active", None, None) {
+        tracing::warn!("Failed to log startup event: {}", e);
+    }
+
     // Initialize job queue
     let queue = Arc::new(JobQueue::new());
 
@@ -87,6 +92,7 @@ pub fn run() {
             catalog::restore_files,
             catalog::get_catalog_stats,
             catalog::list_catalog_files,
+            catalog::get_catalog_entries_by_dest_paths,
             catalog::delete_catalog_entry,
             catalog::delete_catalog_entries,
             catalog::clear_catalog,

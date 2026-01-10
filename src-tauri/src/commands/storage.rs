@@ -83,10 +83,24 @@ pub async fn mount_smb_share(state: State<'_, AppState>) -> Result<(), String> {
     match result {
         Ok(_) => {
             tracing::info!("Finder mount dialog opened for {}", smb_server_url);
+            let _ = state.db.log_event(
+                "info",
+                "storage",
+                &format!("Temporal bridge connection initiated: {}", smb_server_url),
+                None,
+                None,
+            );
             Ok(())
         }
         Err(e) => {
             tracing::error!("Failed to open Finder mount dialog: {}", e);
+            let _ = state.db.log_event(
+                "error",
+                "storage",
+                &format!("Failed to initiate temporal bridge: {}", e),
+                None,
+                None,
+            );
             Err(format!("Failed to open mount dialog: {}", e))
         }
     }
@@ -116,15 +130,36 @@ pub async fn unmount_smb_share(state: State<'_, AppState>) -> Result<(), String>
         Ok(output) => {
             if output.status.success() {
                 tracing::info!("SMB share unmounted successfully");
+                let _ = state.db.log_event(
+                    "info",
+                    "storage",
+                    &format!("Temporal bridge disconnected: {}", smb_mount_path),
+                    None,
+                    None,
+                );
                 Ok(())
             } else {
                 let stderr = String::from_utf8_lossy(&output.stderr);
                 tracing::error!("Failed to unmount SMB share: {}", stderr);
+                let _ = state.db.log_event(
+                    "error",
+                    "storage",
+                    &format!("Failed to disconnect temporal bridge: {}", stderr),
+                    None,
+                    None,
+                );
                 Err(format!("Failed to unmount: {}", stderr))
             }
         }
         Err(e) => {
             tracing::error!("Failed to run diskutil: {}", e);
+            let _ = state.db.log_event(
+                "error",
+                "storage",
+                &format!("Failed to disconnect temporal bridge: {}", e),
+                None,
+                None,
+            );
             Err(format!("Failed to unmount: {}", e))
         }
     }

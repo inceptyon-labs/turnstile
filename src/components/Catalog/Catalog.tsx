@@ -1,25 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
-import { formatBytes, formatDate, getFilename } from '../../utils/format';
+import { formatBytes } from '../../utils/format';
 import { TemporalIndicator } from '../TemporalIndicator';
-import CatalogTreeView from './CatalogTreeView';
+import CatalogBrowser from './CatalogBrowser';
 import './Catalog.css';
-
-type ViewMode = 'search' | 'tree';
-
-// Match backend CatalogEntry struct
-interface CatalogEntry {
-  file_id: string;
-  source_path: string;
-  dest_path: string;
-  checksum: string;
-  size_bytes: number;
-  offloaded_at: number;
-  is_encrypted: boolean;
-  original_filename: string | null;
-}
 
 // Match backend CatalogStats struct
 interface CatalogStats {
@@ -73,18 +60,30 @@ interface RestoreStateChangeEvent {
 
 type RestoreEvent = RestoreProgressEvent | RestoreStateChangeEvent;
 
+// SVG Icons
+const FolderIcon = () => (
+  <svg className="local-icon" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+  </svg>
+);
+
+const FolderPlusIcon = () => (
+  <svg className="local-icon-large" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+    <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
+    <line x1="12" y1="11" x2="12" y2="17"/>
+    <line x1="9" y1="14" x2="15" y2="14"/>
+  </svg>
+);
+
 function Catalog() {
-  const [viewMode, setViewMode] = useState<ViewMode>('tree');
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<CatalogEntry[]>([]);
   const [stats, setStats] = useState<CatalogStats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
+  const [selectedFilesInfo, setSelectedFilesInfo] = useState<{ size: number; hasEncrypted: boolean }>({ size: 0, hasEncrypted: false });
 
-  // T523: Restore destination picker state
-  const [showRestoreDialog, setShowRestoreDialog] = useState(false);
+  // Restore destination state
   const [restoreDestination, setRestoreDestination] = useState('');
   const [restoreToOriginal, setRestoreToOriginal] = useState(true);
   const [restorePassphrase, setRestorePassphrase] = useState('');
@@ -101,8 +100,14 @@ function Catalog() {
   const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
   const syncToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Tree view refresh key - increment to force re-render
-  const [treeRefreshKey, setTreeRefreshKey] = useState(0);
+  // Browser refresh key
+  const [browserRefreshKey, setBrowserRefreshKey] = useState(0);
+
+  // Drag-drop state for local destination
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Get share name from settings
+  const [shareName, setShareName] = useState('Turnstile');
 
   // Cleanup sync toast timer on unmount
   useEffect(() => {
@@ -113,10 +118,73 @@ function Catalog() {
     };
   }, []);
 
-  // Load stats on mount
+  // Load stats and share name on mount
   useEffect(() => {
     loadStats();
+    loadShareName();
   }, []);
+
+  // Handle drag-drop events for local destination folder
+  useEffect(() => {
+    let isMounted = true;
+    let unlistenFn: (() => void) | null = null;
+
+    const setupListener = async () => {
+      try {
+        const webview = getCurrentWebview();
+        const unlisten = await webview.onDragDropEvent((event) => {
+          if (!isMounted) return;
+
+          if (event.payload.type === 'enter' || event.payload.type === 'over') {
+            setIsDragging(true);
+          } else if (event.payload.type === 'leave') {
+            setIsDragging(false);
+          } else if (event.payload.type === 'drop') {
+            setIsDragging(false);
+            const paths = event.payload.paths;
+            if (paths.length === 1) {
+              // Check if dropped path is a directory for local destination
+              invoke<{ is_dir: boolean }>('get_file_info', { path: paths[0] })
+                .then((info) => {
+                  if (info.is_dir) {
+                    setRestoreDestination(paths[0]);
+                    setRestoreToOriginal(false);
+                  }
+                })
+                .catch(console.error);
+            }
+          }
+        });
+
+        if (isMounted) {
+          unlistenFn = unlisten;
+        } else {
+          unlisten();
+        }
+      } catch (err) {
+        console.error('Failed to setup drag-drop listener:', err);
+      }
+    };
+
+    setupListener();
+
+    return () => {
+      isMounted = false;
+      if (unlistenFn) {
+        unlistenFn();
+      }
+    };
+  }, []);
+
+  const loadShareName = async () => {
+    try {
+      const settings = await invoke<Record<string, string>>('get_settings');
+      const mountPath = settings.smb_mount_path || '/Volumes/Turnstile';
+      setShareName(mountPath.split('/').pop() || 'Turnstile');
+    } catch {
+      // Use default
+    }
+  };
 
   const loadStats = async () => {
     try {
@@ -135,11 +203,9 @@ function Catalog() {
       const deleted = await invoke<number>('clear_catalog');
       console.log(`Cleared ${deleted} catalog entries`);
       setShowClearConfirm(false);
-      // Reload stats to reflect empty catalog
       await loadStats();
-      // Clear any search results
-      setResults([]);
       setSelectedFiles(new Set());
+      setBrowserRefreshKey(prev => prev + 1);
     } catch (err) {
       console.error('Failed to clear catalog:', err);
       setStatsError('Failed to clear catalog');
@@ -152,7 +218,6 @@ function Catalog() {
     try {
       setSyncing(true);
       setSyncResult(null);
-      // Clear any existing timer
       if (syncToastTimerRef.current) {
         clearTimeout(syncToastTimerRef.current);
         syncToastTimerRef.current = null;
@@ -160,16 +225,11 @@ function Catalog() {
       const result = await invoke<SyncResult>('sync_catalog');
       console.log(`Sync complete: checked=${result.checked}, removed=${result.removed}, kept=${result.kept}`);
       setSyncResult(result);
-      // Reload stats to reflect changes
       await loadStats();
-      // Clear search results and refresh tree view if any entries were removed
       if (result.removed > 0) {
-        setResults([]);
         setSelectedFiles(new Set());
-        // Increment refresh key to force tree view to reload
-        setTreeRefreshKey((prev) => prev + 1);
+        setBrowserRefreshKey(prev => prev + 1);
       }
-      // Auto-hide result after 5 seconds (tracked via ref for cleanup)
       syncToastTimerRef.current = setTimeout(() => {
         setSyncResult(null);
         syncToastTimerRef.current = null;
@@ -181,42 +241,6 @@ function Catalog() {
       setSyncing(false);
     }
   };
-
-  // Debounced search with cancellation to prevent race conditions
-  useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      setError(null);
-      return;
-    }
-
-    let cancelled = false;
-
-    const timer = setTimeout(async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const searchResults = await invoke<CatalogEntry[]>('search_catalog', { query: query.trim() });
-        if (!cancelled) {
-          setResults(searchResults);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(`Search failed: ${err}`);
-          console.error('Failed to search catalog:', err);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }, 300);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query]);
 
   // T524: Subscribe to restore progress events
   useEffect(() => {
@@ -266,7 +290,7 @@ function Catalog() {
     };
   }, []);
 
-  const toggleFileSelection = (fileId: string) => {
+  const toggleFileSelection = useCallback((fileId: string) => {
     setSelectedFiles((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(fileId)) {
@@ -276,18 +300,13 @@ function Catalog() {
       }
       return newSet;
     });
-  };
+  }, []);
 
-  const selectAll = () => {
-    setSelectedFiles(new Set(results.map((r) => r.file_id)));
-  };
-
-  // T503: Select all files from a list of IDs (for tree view)
-  const selectAllFromIds = useCallback((fileIds: string[]) => {
+  const selectMultipleFiles = useCallback((fileIds: string[]) => {
     setSelectedFiles((prev) => {
-      const next = new Set(prev);
-      fileIds.forEach((id) => next.add(id));
-      return next;
+      const newSet = new Set(prev);
+      fileIds.forEach(id => newSet.add(id));
+      return newSet;
     });
   }, []);
 
@@ -295,20 +314,7 @@ function Catalog() {
     setSelectedFiles(new Set());
   };
 
-  // T523: Check if selected files include encrypted ones
-  const hasEncryptedFiles = useCallback(() => {
-    return results.some((r) => selectedFiles.has(r.file_id) && r.is_encrypted);
-  }, [results, selectedFiles]);
-
-  // T523: Open restore dialog
-  const openRestoreDialog = () => {
-    setRestoreToOriginal(true);
-    setRestoreDestination('');
-    setRestorePassphrase('');
-    setShowRestoreDialog(true);
-  };
-
-  // T523: Browse for destination folder
+  // Browse for local destination folder
   const handleBrowseDestination = useCallback(async () => {
     try {
       const selected = await open({
@@ -326,41 +332,34 @@ function Catalog() {
     }
   }, []);
 
-  // T523/T524: Execute restore with selected options
+  // Execute restore
   const handleRestore = async () => {
     if (selectedFiles.size === 0) return;
 
     const request: RestoreRequest = {
       file_ids: Array.from(selectedFiles),
       dest_path: restoreToOriginal ? '' : restoreDestination,
-      passphrase: hasEncryptedFiles() && restorePassphrase ? restorePassphrase : undefined,
+      passphrase: selectedFilesInfo.hasEncrypted && restorePassphrase ? restorePassphrase : undefined,
     };
 
     try {
       setLoading(true);
       setError(null);
 
-      // Initialize progress tracking
-      const totalBytes = results
-        .filter((r) => selectedFiles.has(r.file_id))
-        .reduce((sum, r) => sum + r.size_bytes, 0);
-
       const jobId = await invoke<string>('restore_files', { request });
 
-      // Set initial progress state
       setRestoreProgress({
         job_id: jobId,
         total_files: selectedFiles.size,
         completed_files: 0,
         current_file: '',
         bytes_transferred: 0,
-        total_bytes: totalBytes,
+        total_bytes: selectedFilesInfo.size,
         status: 'active',
       });
 
-      setShowRestoreDialog(false);
       clearSelection();
-      setRestorePassphrase(''); // Clear sensitive data
+      setRestorePassphrase('');
     } catch (err) {
       setError(`Restore failed: ${err}`);
       console.error('Failed to restore files:', err);
@@ -369,7 +368,6 @@ function Catalog() {
     }
   };
 
-  // T524: Dismiss restore progress
   const dismissRestoreProgress = () => {
     setRestoreProgress(null);
   };
@@ -467,37 +465,6 @@ function Catalog() {
         </div>
       )}
 
-      {/* T503: View mode tabs */}
-      <div className="view-mode-tabs">
-        <button
-          className={`view-mode-tab ${viewMode === 'tree' ? 'active' : ''}`}
-          onClick={() => setViewMode('tree')}
-        >
-          Browse
-        </button>
-        <button
-          className={`view-mode-tab ${viewMode === 'search' ? 'active' : ''}`}
-          onClick={() => setViewMode('search')}
-        >
-          Search
-        </button>
-      </div>
-
-      {/* Search bar (only in search mode) */}
-      {viewMode === 'search' && (
-        <div className="search-bar">
-          <input
-            type="text"
-            placeholder="Search files by name or path..."
-            className="search-input"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search files"
-          />
-          {loading && <span className="search-loading">Searching...</span>}
-        </div>
-      )}
-
       {error && <div className="catalog-error">{error}</div>}
 
       {/* T524: Restore progress banner */}
@@ -536,174 +503,138 @@ function Catalog() {
         </div>
       )}
 
-      {/* Selection actions */}
-      {selectedFiles.size > 0 && (
-        <div className="selection-bar">
-          <span className="selection-count">{selectedFiles.size} file(s) selected</span>
-          <div className="selection-actions">
-            <button className="btn btn-small btn-secondary" onClick={clearSelection}>
-              Clear
-            </button>
-            <button className="btn btn-small btn-primary" onClick={openRestoreDialog} disabled={loading}>
-              Revert Selected
-            </button>
-          </div>
+      {/* Side-by-side layout */}
+      <div className="revert-layout">
+        {/* Left Panel - Browse Remote Files */}
+        <div className="browse-panel">
+          <h3 className="panel-title">Select Files from {shareName}</h3>
+          <CatalogBrowser
+            key={browserRefreshKey}
+            selectedFiles={selectedFiles}
+            onToggleSelection={toggleFileSelection}
+            onSelectMultiple={selectMultipleFiles}
+            onSelectionInfoChange={setSelectedFilesInfo}
+            shareName={shareName}
+          />
         </div>
-      )}
 
-      {/* T503: Conditional content based on view mode */}
-      {viewMode === 'tree' ? (
-        <CatalogTreeView
-          key={treeRefreshKey}
-          selectedFiles={selectedFiles}
-          onToggleSelection={toggleFileSelection}
-          onSelectAll={selectAllFromIds}
-        />
-      ) : (
-        <div className="catalog-content">
-          {results.length === 0 ? (
-            <div className="catalog-empty">
-              {query.trim() ? (
-                <>
-                  <p>No files found</p>
-                  <p className="catalog-empty-hint">Try a different search term</p>
-                </>
-              ) : (
-                <>
-                  <p>Enter a search term</p>
-                  <p className="catalog-empty-hint">Search for files by name or path</p>
-                </>
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="catalog-results-header">
-                <span>{results.length} result(s)</span>
-                <button className="btn btn-text" onClick={selectAll}>
-                  Select All
+        {/* Right Panel - Local Destination */}
+        <div className="revert-panel">
+          <h3 className="panel-title">Local Destination</h3>
+
+          {/* Selection summary */}
+          <div className="selection-summary">
+            {selectedFiles.size > 0 ? (
+              <>
+                <span className="selection-count-large">{selectedFiles.size}</span>
+                <span className="selection-label">file{selectedFiles.size !== 1 ? 's' : ''} selected</span>
+                <button className="btn btn-text btn-small" onClick={clearSelection}>
+                  Clear
                 </button>
-              </div>
-              <div className="catalog-list">
-                {results.map((entry) => (
-                  <div
-                    key={entry.file_id}
-                    className={`catalog-item ${selectedFiles.has(entry.file_id) ? 'selected' : ''}`}
-                    onClick={() => toggleFileSelection(entry.file_id)}
-                  >
-                    <div className="catalog-item-checkbox">
-                      <input
-                        type="checkbox"
-                        checked={selectedFiles.has(entry.file_id)}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={() => toggleFileSelection(entry.file_id)}
-                      />
-                    </div>
-                    <div className="catalog-item-info">
-                      <div className="catalog-item-name">
-                        {entry.original_filename || getFilename(entry.source_path)}
-                        {entry.is_encrypted && <span className="encrypted-badge" aria-label="Encrypted">🔒</span>}
-                      </div>
-                      <div className="catalog-item-path">{entry.source_path}</div>
-                    </div>
-                    <div className="catalog-item-meta">
-                      <span className="catalog-item-size">{formatBytes(entry.size_bytes)}</span>
-                      <span className="catalog-item-date">{formatDate(entry.offloaded_at)}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      )}
+              </>
+            ) : (
+              <span className="selection-empty">Select files from the remote storage</span>
+            )}
+          </div>
 
-      {/* T523: Restore destination picker dialog */}
-      {showRestoreDialog && (
-        <div className="dialog-overlay" onClick={() => setShowRestoreDialog(false)}>
-          <div className="dialog restore-dialog" onClick={(e) => e.stopPropagation()}>
-            <h3>Revert Files</h3>
-            <p className="dialog-subtitle">
-              {selectedFiles.size} file{selectedFiles.size !== 1 ? 's' : ''} selected
-            </p>
-
-            <div className="dialog-form">
-              <div className="form-group">
-                <label>Destination</label>
-                <div className="radio-group vertical">
-                  <label className="radio-label">
-                    <input
-                      type="radio"
-                      name="restore-dest"
-                      checked={restoreToOriginal}
-                      onChange={() => setRestoreToOriginal(true)}
-                    />
-                    <span>Original location</span>
-                    <span className="radio-hint">Restore to original paths</span>
-                  </label>
-                  <label className="radio-label">
-                    <input
-                      type="radio"
-                      name="restore-dest"
-                      checked={!restoreToOriginal}
-                      onChange={() => setRestoreToOriginal(false)}
-                    />
-                    <span>Custom folder</span>
-                    <span className="radio-hint">Choose a different location</span>
-                  </label>
-                </div>
+          {/* Destination options */}
+          <div className="destination-options">
+            <label className={`destination-option ${restoreToOriginal ? 'selected' : ''}`}>
+              <input
+                type="radio"
+                name="restore-dest"
+                checked={restoreToOriginal}
+                onChange={() => setRestoreToOriginal(true)}
+              />
+              <div className="option-content">
+                <span className="option-title">Original Locations</span>
+                <span className="option-desc">Restore files to their original paths</span>
               </div>
+            </label>
 
-              {!restoreToOriginal && (
-                <div className="form-group">
-                  <label>Folder Path</label>
-                  <div className="input-with-button">
-                    <input
-                      type="text"
-                      value={restoreDestination}
-                      onChange={(e) => setRestoreDestination(e.target.value)}
-                      placeholder="/path/to/restore"
-                      className="text-input"
-                    />
-                    <button className="btn btn-secondary" onClick={handleBrowseDestination}>
-                      Browse
+            <label className={`destination-option ${!restoreToOriginal ? 'selected' : ''}`}>
+              <input
+                type="radio"
+                name="restore-dest"
+                checked={!restoreToOriginal}
+                onChange={() => setRestoreToOriginal(false)}
+              />
+              <div className="option-content">
+                <span className="option-title">Custom Folder</span>
+                <span className="option-desc">Choose a different location</span>
+              </div>
+            </label>
+          </div>
+
+          {/* Custom destination drop zone / picker */}
+          {!restoreToOriginal && (
+            <div className="local-picker">
+              <div
+                className={`local-drop-zone ${isDragging ? 'drop-active' : ''} ${restoreDestination ? 'has-path' : ''}`}
+                onClick={handleBrowseDestination}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => e.key === 'Enter' && handleBrowseDestination()}
+              >
+                {restoreDestination ? (
+                  <div className="local-selected">
+                    <FolderIcon />
+                    <span className="local-path">{restoreDestination}</span>
+                    <button
+                      className="local-clear"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setRestoreDestination('');
+                      }}
+                    >
+                      ×
                     </button>
                   </div>
-                </div>
-              )}
-
-              {hasEncryptedFiles() && (
-                <div className="form-group encryption-note">
-                  <label>Passphrase for Encrypted Files</label>
-                  <input
-                    type="password"
-                    value={restorePassphrase}
-                    onChange={(e) => setRestorePassphrase(e.target.value)}
-                    placeholder="Enter passphrase for decryption"
-                    className="text-input"
-                    autoComplete="current-password"
-                  />
-                  <span className="input-hint">
-                    Some selected files are encrypted. Enter the passphrase to decrypt them.
-                  </span>
-                </div>
-              )}
+                ) : (
+                  <div className="local-empty">
+                    <FolderPlusIcon />
+                    <span className="local-text">{isDragging ? 'Drop folder here' : 'Drop folder or click to browse'}</span>
+                  </div>
+                )}
+              </div>
             </div>
+          )}
 
-            <div className="dialog-actions">
-              <button className="btn btn-secondary" onClick={() => setShowRestoreDialog(false)}>
-                Cancel
-              </button>
-              <button
-                className="btn btn-primary"
-                onClick={handleRestore}
-                disabled={loading || (!restoreToOriginal && !restoreDestination.trim())}
-              >
-                {loading ? 'Starting...' : 'Start Revert'}
-              </button>
+          {/* Passphrase for encrypted files */}
+          {selectedFilesInfo.hasEncrypted && (
+            <div className="passphrase-section">
+              <label htmlFor="restore-passphrase">Passphrase for Encrypted Files</label>
+              <input
+                id="restore-passphrase"
+                type="password"
+                value={restorePassphrase}
+                onChange={(e) => setRestorePassphrase(e.target.value)}
+                placeholder="Enter decryption passphrase"
+                className="text-input"
+                autoComplete="current-password"
+              />
+              <span className="input-hint">Required to decrypt selected encrypted files</span>
             </div>
-          </div>
+          )}
+
+          {/* Revert button */}
+          <button
+            className="btn btn-revert"
+            onClick={handleRestore}
+            disabled={
+              selectedFiles.size === 0 ||
+              loading ||
+              (!restoreToOriginal && !restoreDestination.trim())
+            }
+          >
+            <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+            </svg>
+            {loading ? 'Starting...' : `Revert ${selectedFiles.size > 0 ? selectedFiles.size : ''} File${selectedFiles.size !== 1 ? 's' : ''}`}
+          </button>
         </div>
-      )}
+      </div>
     </div>
   );
 }
