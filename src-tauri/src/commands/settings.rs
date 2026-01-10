@@ -137,6 +137,23 @@ pub async fn update_settings(
 ) -> Result<(), String> {
     tracing::info!("Updating settings");
 
+    // MEDIUM-001: Log security warning if HTTP (non-HTTPS) endpoint is configured
+    if !settings.http_endpoint.is_empty() && settings.http_endpoint.starts_with("http://") {
+        tracing::warn!(
+            "SECURITY WARNING: HTTP endpoint configured without TLS. \
+             Data transferred via HTTP fallback will NOT be encrypted in transit. \
+             Consider using HTTPS for production use."
+        );
+        // Log to event system so user can see this warning
+        let _ = state.db.log_event(
+            "warning",
+            "security",
+            "HTTP endpoint configured without TLS encryption. Data in transit may be exposed.",
+            None,
+            None,
+        );
+    }
+
     state.db
         .set_setting(KEY_SMB_MOUNT_PATH, &settings.smb_mount_path)
         .map_err(|e| e.to_string())?;
@@ -205,6 +222,59 @@ pub async fn export_settings(state: State<'_, AppState>) -> Result<String, Strin
     serde_json::to_string_pretty(&export).map_err(|e| format!("Failed to serialize settings: {}", e))
 }
 
+/// Validate settings values before applying them
+/// LOW-004: Prevents malformed settings from causing runtime errors
+fn validate_settings(settings: &AppSettings) -> Result<(), String> {
+    // Validate SMB mount path is not empty and looks like a path
+    if settings.smb_mount_path.is_empty() {
+        return Err("SMB mount path cannot be empty".to_string());
+    }
+    if !settings.smb_mount_path.starts_with('/') {
+        return Err("SMB mount path must be an absolute path starting with '/'".to_string());
+    }
+
+    // Validate HTTP endpoint format if provided
+    if !settings.http_endpoint.is_empty() {
+        if !settings.http_endpoint.starts_with("http://")
+            && !settings.http_endpoint.starts_with("https://")
+        {
+            return Err("HTTP endpoint must start with 'http://' or 'https://'".to_string());
+        }
+    }
+
+    // Validate default mode
+    if settings.default_mode != "copy" && settings.default_mode != "move" {
+        return Err("Default mode must be 'copy' or 'move'".to_string());
+    }
+
+    // Validate concurrent transfers (reasonable range)
+    if settings.concurrent_transfers == 0 || settings.concurrent_transfers > 16 {
+        return Err("Concurrent transfers must be between 1 and 16".to_string());
+    }
+
+    // Validate dest template contains required placeholders
+    if !settings.dest_template.contains("{root}") {
+        return Err("Destination template must contain {root} placeholder".to_string());
+    }
+
+    // Validate hash algorithm
+    let valid_algorithms = ["xxhash64", "sha256", "blake3"];
+    if !valid_algorithms.contains(&settings.hash_algorithm.as_str()) {
+        return Err(format!(
+            "Invalid hash algorithm: {}. Must be one of: {}",
+            settings.hash_algorithm,
+            valid_algorithms.join(", ")
+        ));
+    }
+
+    // Validate app mode
+    if settings.app_mode != "dock" && settings.app_mode != "menu_bar" {
+        return Err("App mode must be 'dock' or 'menu_bar'".to_string());
+    }
+
+    Ok(())
+}
+
 /// T804: Import settings from JSON string
 #[tauri::command]
 pub async fn import_settings(
@@ -226,6 +296,9 @@ pub async fn import_settings(
     if imported.version != 1 {
         return Err(format!("Unsupported settings version: {}", imported.version));
     }
+
+    // LOW-004: Validate settings values before applying
+    validate_settings(&imported.settings)?;
 
     // Apply the settings
     update_settings(state, imported.settings).await

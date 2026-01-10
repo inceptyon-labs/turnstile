@@ -2,6 +2,85 @@
 
 use crate::constants;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::sync::OnceLock;
+
+/// Cached device ID to avoid repeated system calls
+static DEVICE_ID: OnceLock<String> = OnceLock::new();
+
+/// Get a stable device identifier for this machine.
+///
+/// LOW-001: Implements device ID derivation instead of hardcoded "default_device".
+/// On macOS, uses the hardware UUID from IOKit. On other platforms, falls back
+/// to hostname hash. The ID is hashed with SHA-256 and truncated for privacy.
+///
+/// Returns a 16-character hex string (64-bit identifier).
+pub fn get_device_id() -> String {
+    DEVICE_ID.get_or_init(|| {
+        let raw_id = get_raw_device_id();
+
+        // Hash for privacy and consistent length
+        let mut hasher = Sha256::new();
+        hasher.update(raw_id.as_bytes());
+        hasher.update(b"turnstile_device_salt"); // Salt for additional uniqueness
+        let hash = hasher.finalize();
+
+        // Return first 16 hex chars (8 bytes = 64 bits)
+        hex::encode(&hash[..8])
+    }).clone()
+}
+
+/// Get raw device identifier from the OS
+fn get_raw_device_id() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        // Try to get hardware UUID via ioreg command
+        if let Ok(output) = std::process::Command::new("ioreg")
+            .args(["-rd1", "-c", "IOPlatformExpertDevice"])
+            .output()
+        {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            // Look for IOPlatformUUID line
+            for line in stdout.lines() {
+                if line.contains("IOPlatformUUID") {
+                    // Extract the UUID value
+                    if let Some(start) = line.find('"') {
+                        if let Some(end) = line.rfind('"') {
+                            if start < end {
+                                let uuid = &line[start + 1..end];
+                                // Filter to just the UUID part (last quoted value)
+                                if uuid.len() == 36 && uuid.contains('-') {
+                                    return uuid.to_string();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fallback to hostname
+        hostname_fallback()
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        hostname_fallback()
+    }
+}
+
+/// Fallback: use hostname as device identifier
+fn hostname_fallback() -> String {
+    // Try to get hostname via command
+    if let Ok(output) = std::process::Command::new("hostname").output() {
+        let hostname = String::from_utf8_lossy(&output.stdout);
+        let hostname = hostname.trim();
+        if !hostname.is_empty() {
+            return hostname.to_string();
+        }
+    }
+    "unknown_device".to_string()
+}
 
 /// Application version information
 #[derive(Debug, Serialize)]

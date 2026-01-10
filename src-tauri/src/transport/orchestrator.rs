@@ -118,18 +118,22 @@ pub struct TransferOrchestrator {
 
 /// Generate an obfuscated filename based on SHA-256 hash of the original path
 ///
-/// T622: Uses first 16 characters of the hex-encoded SHA-256 hash as the filename.
+/// T622: Uses first 32 characters of the hex-encoded SHA-256 hash as the filename.
 /// Preserves the file extension if present.
 ///
-/// Example: "vacation_photo.jpg" -> "a3b8c9d1e2f3a4b5.jpg"
+/// MEDIUM-002: Increased from 64-bit (8 bytes) to 128-bit (16 bytes) for better
+/// collision resistance. With 128 bits, collision probability becomes significant
+/// only at 2^64 files (birthday attack), which is far beyond practical use.
+///
+/// Example: "vacation_photo.jpg" -> "a3b8c9d1e2f3a4b5c6d7e8f9a0b1c2d3.jpg"
 fn generate_obfuscated_filename(original_path: &Path) -> String {
     // Hash the full original path for uniqueness
     let mut hasher = Sha256::new();
     hasher.update(original_path.to_string_lossy().as_bytes());
     let hash = hasher.finalize();
 
-    // Use first 16 characters of hex hash (8 bytes = 64 bits of entropy)
-    let hash_prefix = hex::encode(&hash[..8]);
+    // Use first 32 characters of hex hash (16 bytes = 128 bits of entropy)
+    let hash_prefix = hex::encode(&hash[..16]);
 
     // Preserve extension if present
     if let Some(ext) = original_path.extension() {

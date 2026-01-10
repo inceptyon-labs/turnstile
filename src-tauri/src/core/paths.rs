@@ -212,29 +212,8 @@ pub fn validate_source_path(path: impl AsRef<Path>) -> Result<PathBuf, PathError
         .map_err(|_| PathError::NotFound(path.display().to_string()))
 }
 
-/// Legacy function - validates path structure without base directory check.
-///
-/// # Warning
-///
-/// This function does NOT protect against symlink attacks. Use
-/// `normalize_within_base` when writing to controlled directories.
-#[deprecated(
-    since = "0.1.0",
-    note = "Use normalize_within_base for secure path validation"
-)]
-pub fn validate_safe(path: impl AsRef<Path>) -> Result<PathBuf, PathError> {
-    let path = path.as_ref();
-
-    if !path.is_absolute() {
-        return Err(PathError::NotAbsolute(path.display().to_string()));
-    }
-
-    if contains_traversal(path) {
-        return Err(PathError::DirectoryTraversal(path.display().to_string()));
-    }
-
-    Ok(path.to_path_buf())
-}
+// LOW-002: Removed deprecated validate_safe function.
+// Use normalize_within_base() for secure path validation instead.
 
 /// Template variables for destination path expansion
 #[derive(Debug, Clone)]
@@ -391,14 +370,7 @@ mod tests {
         );
     }
 
-    #[test]
-    #[allow(deprecated)]
-    fn test_validate_safe_deprecated() {
-        // Test the deprecated function still works
-        assert!(validate_safe("/foo/bar").is_ok());
-        assert!(validate_safe("foo/bar").is_err());
-        assert!(validate_safe("/foo/../bar").is_err());
-    }
+    // LOW-002: Removed test for deprecated validate_safe function
 
     #[test]
     fn test_expand_template() {

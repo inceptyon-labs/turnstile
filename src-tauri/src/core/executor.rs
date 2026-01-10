@@ -11,6 +11,7 @@
 //! - Persists state to SQLite on every transition
 //! - Adds files to catalog after transfer
 
+use crate::commands::app_info::get_device_id;
 use crate::core::hash::{hash_file_full_and_partial, HashAlgorithm, PartialHashResult};
 use crate::core::paths::{expand_and_validate_template, expand_template, TemplateVars};
 use crate::core::queue::{Job, JobItemState, JobQueue, JobState};
@@ -108,7 +109,7 @@ pub async fn execute_job(
         TransferOrchestrator::with_encryption_and_obfuscation(
             config,
             job.mode,
-            "default_device".to_string(), // TODO: Get actual device ID
+            get_device_id(), // LOW-001: Now using actual device ID
             passphrase.clone().unwrap(),
             job.obfuscate_filenames,
             hash_algorithm,
@@ -118,7 +119,7 @@ pub async fn execute_job(
         let mut orch = TransferOrchestrator::new(
             config,
             job.mode,
-            "default_device".to_string(), // TODO: Get actual device ID
+            get_device_id(), // LOW-001: Now using actual device ID
             hash_algorithm,
             verify_moves_fully,
         );
@@ -267,7 +268,7 @@ pub async fn execute_job(
 
         let vars = TemplateVars::new(
             &smb_mount_path,
-            "default_device", // TODO: Get actual device ID
+            &get_device_id(), // LOW-001: Now using actual device ID
             &source_filename,
         );
 
@@ -660,6 +661,7 @@ fn add_to_catalog(
     };
 
     let file_id = uuid::Uuid::new_v4().to_string();
+    let device_id = get_device_id(); // LOW-001: Now using actual device ID
 
     db.insert_catalog_entry(
         &file_id,
@@ -669,7 +671,7 @@ fn add_to_catalog(
         size,
         is_encrypted,
         Some(&filename),
-        "default_device", // TODO: Get actual device ID
+        &device_id,
         backend_str,
     )
     .map_err(|e| e.to_string())

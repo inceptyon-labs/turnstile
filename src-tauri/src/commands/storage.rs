@@ -1,10 +1,51 @@
 //! Storage connection commands for SMB mounting, status checks, and directory browsing.
 
+use crate::core::paths::{normalize_new_path_within_base, normalize_within_base, PathError};
 use crate::AppState;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::Command;
 use tauri::State;
+
+/// Validate that a string is a valid SMB URL
+///
+/// Prevents command injection and phishing by ensuring the URL
+/// only uses the smb:// protocol with valid hostname/path patterns.
+fn validate_smb_url(url: &str) -> Result<(), String> {
+    // Must start with smb://
+    if !url.starts_with("smb://") {
+        return Err("URL must start with 'smb://'".to_string());
+    }
+
+    // Extract the part after smb://
+    let rest = &url[6..];
+
+    // Must have at least a hostname
+    if rest.is_empty() {
+        return Err("SMB URL must include a hostname".to_string());
+    }
+
+    // Check for dangerous characters that could be used for injection
+    // Allow alphanumeric, dots, hyphens, underscores, slashes, and @
+    let valid_chars = |c: char| {
+        c.is_alphanumeric() || c == '.' || c == '-' || c == '_' || c == '/' || c == '@' || c == ':'
+    };
+
+    if !rest.chars().all(valid_chars) {
+        return Err("SMB URL contains invalid characters".to_string());
+    }
+
+    // Prevent obvious injection attempts
+    if rest.contains("..") || rest.contains("//") && rest.len() > rest.find("//").unwrap() + 2 {
+        // Allow initial // but not later ones
+        let after_host = rest.split('/').skip(1).collect::<Vec<_>>().join("/");
+        if after_host.contains("//") {
+            return Err("SMB URL contains invalid path sequences".to_string());
+        }
+    }
+
+    Ok(())
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StorageStatus {
@@ -71,6 +112,10 @@ pub async fn mount_smb_share(state: State<'_, AppState>) -> Result<(), String> {
     if smb_server_url.is_empty() {
         return Err("SMB server URL not configured. Please set it in Settings.".to_string());
     }
+
+    // HIGH-002: Validate SMB URL before executing open command
+    validate_smb_url(&smb_server_url)
+        .map_err(|e| format!("Invalid SMB URL: {}. Please check your settings.", e))?;
 
     tracing::info!("Opening Finder to mount SMB share: {}", smb_server_url);
 
@@ -210,15 +255,25 @@ pub async fn list_remote_directory(
         return Err("Storage not connected. Please mount the SMB share first.".to_string());
     }
 
-    // Normalize the relative path
+    // HIGH-003: Use secure path normalization to prevent traversal attacks
     let rel_path = path.trim_start_matches('/');
     let full_path = if rel_path.is_empty() {
-        smb_mount_path.clone()
+        std::path::PathBuf::from(&smb_mount_path)
     } else {
-        format!("{}/{}", smb_mount_path, rel_path)
+        // Validate that the path stays within the SMB mount
+        normalize_within_base(rel_path, &smb_mount_path).map_err(|e| match e {
+            PathError::DirectoryTraversal(p) => {
+                format!("Invalid path: directory traversal detected in '{}'", p)
+            }
+            PathError::EscapesBase { path, .. } => {
+                format!("Invalid path: '{}' escapes the storage directory", path)
+            }
+            PathError::NotFound(p) => format!("Directory not found: {}", p),
+            other => format!("Path error: {}", other),
+        })?
     };
 
-    let dir_path = Path::new(&full_path);
+    let dir_path = &full_path;
     if !dir_path.exists() {
         return Err(format!("Directory not found: {}", path));
     }
@@ -226,7 +281,7 @@ pub async fn list_remote_directory(
         return Err(format!("Not a directory: {}", path));
     }
 
-    tracing::debug!("Listing remote directory: {}", full_path);
+    tracing::debug!("Listing remote directory: {}", full_path.display());
 
     let mut entries = Vec::new();
 
@@ -326,21 +381,32 @@ pub async fn create_remote_directory(
         return Err("Storage not connected. Please mount the SMB share first.".to_string());
     }
 
-    // Normalize the path
+    // HIGH-004: Use secure path normalization to prevent traversal attacks
     let rel_path = path.trim_start_matches('/');
     if rel_path.is_empty() {
         return Err("Cannot create root directory".to_string());
     }
 
-    let full_path = format!("{}/{}", smb_mount_path, rel_path);
-    let dir_path = Path::new(&full_path);
+    // Validate that the new path would stay within the SMB mount
+    let full_path = normalize_new_path_within_base(rel_path, &smb_mount_path).map_err(|e| {
+        match e {
+            PathError::DirectoryTraversal(p) => {
+                format!("Invalid path: directory traversal detected in '{}'", p)
+            }
+            PathError::EscapesBase { path, .. } => {
+                format!("Invalid path: '{}' escapes the storage directory", path)
+            }
+            other => format!("Path error: {}", other),
+        }
+    })?;
+    let dir_path = &full_path;
 
     // Check if already exists
     if dir_path.exists() {
         return Err(format!("Directory already exists: {}", path));
     }
 
-    tracing::info!("Creating remote directory: {}", full_path);
+    tracing::info!("Creating remote directory: {}", full_path.display());
 
     // Create the directory (and parents if needed)
     std::fs::create_dir_all(dir_path)
