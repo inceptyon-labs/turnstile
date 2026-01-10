@@ -855,6 +855,98 @@ pub struct HttpUploadState {
     pub offset: u64,
 }
 
+/// MEDIUM-004: Passphrase label stored in backend
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct PassphraseLabel {
+    pub id: i64,
+    pub label: String,
+    pub description: Option<String>,
+    pub created_at: i64,
+    pub last_used_at: Option<i64>,
+}
+
+impl Database {
+    // MEDIUM-004: Passphrase label queries
+
+    /// Add a new passphrase label to the database
+    pub fn add_passphrase_label(&self, label: &str, description: Option<&str>) -> Result<i64, DbError> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "INSERT INTO passphrase_labels (label, description, created_at) VALUES (?, ?, ?)",
+                params![label, description, chrono::Utc::now().timestamp()],
+            )?;
+            Ok(conn.last_insert_rowid())
+        })
+    }
+
+    /// Get all passphrase labels
+    pub fn get_passphrase_labels(&self) -> Result<Vec<PassphraseLabel>, DbError> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, label, description, created_at, last_used_at
+                 FROM passphrase_labels
+                 ORDER BY last_used_at DESC NULLS LAST, created_at DESC"
+            )?;
+            let labels = stmt.query_map([], |row| {
+                Ok(PassphraseLabel {
+                    id: row.get(0)?,
+                    label: row.get(1)?,
+                    description: row.get(2)?,
+                    created_at: row.get(3)?,
+                    last_used_at: row.get(4)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+            Ok(labels)
+        })
+    }
+
+    /// Check if a passphrase label exists
+    pub fn has_passphrase_label(&self, label: &str) -> Result<bool, DbError> {
+        self.with_conn(|conn| {
+            let count: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM passphrase_labels WHERE label = ?",
+                [label],
+                |row| row.get(0),
+            )?;
+            Ok(count > 0)
+        })
+    }
+
+    /// Delete a passphrase label
+    pub fn delete_passphrase_label(&self, label: &str) -> Result<bool, DbError> {
+        self.with_conn(|conn| {
+            let deleted = conn.execute(
+                "DELETE FROM passphrase_labels WHERE label = ?",
+                [label],
+            )?;
+            Ok(deleted > 0)
+        })
+    }
+
+    /// Update last_used_at timestamp for a label
+    pub fn touch_passphrase_label(&self, label: &str) -> Result<(), DbError> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "UPDATE passphrase_labels SET last_used_at = ? WHERE label = ?",
+                params![chrono::Utc::now().timestamp(), label],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Update description for a label
+    pub fn update_passphrase_label_description(&self, label: &str, description: Option<&str>) -> Result<(), DbError> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "UPDATE passphrase_labels SET description = ? WHERE label = ?",
+                params![description, label],
+            )?;
+            Ok(())
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

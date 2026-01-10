@@ -1,3 +1,4 @@
+use super::crypto::EncryptionConfig;
 use super::validation::{validate_dest_template, validate_source_paths, validate_uuid};
 use crate::core::executor::execute_job;
 use crate::core::hash::HashAlgorithm;
@@ -17,8 +18,9 @@ pub struct CreateJobRequest {
     pub mode: JobMode,
     pub backend_pref: BackendPreference,
     pub encrypt: bool,
-    /// Passphrase for encryption (required if encrypt is true)
-    pub passphrase: Option<String>,
+    /// HIGH-001: Keychain label for encryption passphrase (replaces direct passphrase)
+    /// The passphrase is retrieved from Keychain and never exposed to frontend
+    pub keychain_label: Option<String>,
     /// Obfuscate filenames with hash-based names (T621/T622)
     #[serde(default)]
     pub obfuscate_filenames: bool,
@@ -223,12 +225,31 @@ pub async fn create_job(
 
     tracing::info!(verify_moves_fully, "Move verification mode");
 
+    // HIGH-001: Retrieve passphrase from Keychain if encryption is enabled
+    // The passphrase never leaves the Rust backend
+    let passphrase = if request.encrypt {
+        let keychain_label = request.keychain_label.as_ref()
+            .ok_or_else(|| "Encryption enabled but no keychain label provided".to_string())?;
+
+        // Validate the label format
+        let encryption_config = EncryptionConfig {
+            enabled: true,
+            keychain_label: keychain_label.clone(),
+        };
+        encryption_config.validate()?;
+
+        // Retrieve passphrase from Keychain (stays in Rust)
+        Some(encryption_config.get_passphrase()
+            .map_err(|e| format!("Failed to retrieve passphrase from Keychain: {}", e))?)
+    } else {
+        None
+    };
+
     // Spawn executor task
     let queue = state.queue.clone();
     let db = state.db.clone();
     let emitter = EventEmitter::new(Some(app));
     let job_clone = job.clone();
-    let passphrase = request.passphrase.clone();
 
     tracing::info!(job_id = %job_id, "Spawning executor task...");
     tokio::spawn(async move {

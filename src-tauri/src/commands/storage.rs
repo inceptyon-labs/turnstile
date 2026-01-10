@@ -64,6 +64,9 @@ pub struct StorageStatus {
 /// Check the current storage connection status
 #[tauri::command]
 pub async fn get_storage_status(state: State<'_, AppState>) -> Result<StorageStatus, String> {
+    // MEDIUM-005: Rate limit storage operations
+    state.rate_limit.check_storage()?;
+
     let smb_mount_path = state
         .db
         .get_setting("smb_mount_path")
@@ -103,6 +106,9 @@ pub async fn get_storage_status(state: State<'_, AppState>) -> Result<StorageSta
 /// Open Finder's "Connect to Server" dialog to mount the SMB share
 #[tauri::command]
 pub async fn mount_smb_share(state: State<'_, AppState>) -> Result<(), String> {
+    // MEDIUM-005: Rate limit storage operations
+    state.rate_limit.check_storage()?;
+
     let smb_server_url = state
         .db
         .get_setting("smb_server_url")
@@ -154,6 +160,9 @@ pub async fn mount_smb_share(state: State<'_, AppState>) -> Result<(), String> {
 /// Unmount the SMB share
 #[tauri::command]
 pub async fn unmount_smb_share(state: State<'_, AppState>) -> Result<(), String> {
+    // MEDIUM-005: Rate limit storage operations
+    state.rate_limit.check_storage()?;
+
     let smb_mount_path = state
         .db
         .get_setting("smb_mount_path")
@@ -244,6 +253,9 @@ pub async fn list_remote_directory(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<DirectoryListing, String> {
+    // MEDIUM-005: Rate limit storage operations
+    state.rate_limit.check_storage()?;
+
     let smb_mount_path = state
         .db
         .get_setting("smb_mount_path")
@@ -370,6 +382,9 @@ pub async fn create_remote_directory(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<DirectoryEntry, String> {
+    // MEDIUM-005: Rate limit storage operations
+    state.rate_limit.check_storage()?;
+
     let smb_mount_path = state
         .db
         .get_setting("smb_mount_path")

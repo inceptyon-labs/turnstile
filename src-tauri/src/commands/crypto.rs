@@ -6,8 +6,11 @@
 //! - Labels are sanitized to prevent injection
 
 use crate::crypto::age::{keychain, CryptoError};
+use crate::db::queries::PassphraseLabel;
+use crate::AppState;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use tauri::State;
 
 /// Response for keychain operations
 #[derive(Debug, Serialize)]
@@ -61,7 +64,14 @@ fn validate_passphrase(passphrase: &str) -> Result<(), String> {
 ///
 /// The label should be unique per-key (e.g., "turnstile-main" for main encryption key)
 #[tauri::command]
-pub async fn store_passphrase(label: String, passphrase: String) -> Result<KeychainStatus, String> {
+pub async fn store_passphrase(
+    state: State<'_, AppState>,
+    label: String,
+    passphrase: String,
+) -> Result<KeychainStatus, String> {
+    // MEDIUM-005: Rate limit sensitive operations
+    state.rate_limit.check_sensitive()?;
+
     validate_label(&label)?;
     validate_passphrase(&passphrase)?;
 
@@ -78,7 +88,13 @@ pub async fn store_passphrase(label: String, passphrase: String) -> Result<Keych
 /// This is the ONLY way frontend should check for passphrase existence.
 /// The actual passphrase is NEVER sent to the frontend.
 #[tauri::command]
-pub async fn has_passphrase(label: String) -> Result<bool, String> {
+pub async fn has_passphrase(
+    state: State<'_, AppState>,
+    label: String,
+) -> Result<bool, String> {
+    // MEDIUM-005: Rate limit sensitive operations
+    state.rate_limit.check_sensitive()?;
+
     validate_label(&label)?;
 
     match keychain::get_passphrase(&label) {
@@ -90,7 +106,13 @@ pub async fn has_passphrase(label: String) -> Result<bool, String> {
 
 /// Delete passphrase from Keychain
 #[tauri::command]
-pub async fn delete_passphrase(label: String) -> Result<KeychainStatus, String> {
+pub async fn delete_passphrase(
+    state: State<'_, AppState>,
+    label: String,
+) -> Result<KeychainStatus, String> {
+    // MEDIUM-005: Rate limit sensitive operations
+    state.rate_limit.check_sensitive()?;
+
     validate_label(&label)?;
 
     keychain::delete_passphrase(&label)
@@ -107,10 +129,14 @@ pub async fn delete_passphrase(label: String) -> Result<KeychainStatus, String> 
 /// It is NEVER exposed to the frontend.
 #[tauri::command]
 pub async fn encrypt_file_with_keychain(
+    state: State<'_, AppState>,
     label: String,
     source_path: String,
     dest_path: String,
 ) -> Result<KeychainStatus, String> {
+    // MEDIUM-005: Rate limit sensitive operations
+    state.rate_limit.check_sensitive()?;
+
     validate_label(&label)?;
 
     let source = PathBuf::from(&source_path);
@@ -143,10 +169,14 @@ pub async fn encrypt_file_with_keychain(
 /// It is NEVER exposed to the frontend.
 #[tauri::command]
 pub async fn decrypt_file_with_keychain(
+    state: State<'_, AppState>,
     label: String,
     source_path: String,
     dest_path: String,
 ) -> Result<KeychainStatus, String> {
+    // MEDIUM-005: Rate limit sensitive operations
+    state.rate_limit.check_sensitive()?;
+
     validate_label(&label)?;
 
     let source = PathBuf::from(&source_path);
@@ -181,7 +211,13 @@ pub async fn decrypt_file_with_keychain(
 /// In a full implementation, this would encrypt/decrypt a test blob to verify
 /// the passphrase actually works with Age encryption.
 #[tauri::command]
-pub async fn verify_passphrase_exists(label: String) -> Result<bool, String> {
+pub async fn verify_passphrase_exists(
+    state: State<'_, AppState>,
+    label: String,
+) -> Result<bool, String> {
+    // MEDIUM-005: Rate limit sensitive operations
+    state.rate_limit.check_sensitive()?;
+
     validate_label(&label)?;
 
     // For now, just verify we can retrieve it from keychain
@@ -232,6 +268,96 @@ impl Default for EncryptionConfig {
             keychain_label: String::new(),
         }
     }
+}
+
+// MEDIUM-004: Passphrase label management commands
+// Labels are stored in the backend database, not localStorage
+
+/// Get all passphrase labels from the database
+#[tauri::command]
+pub async fn get_passphrase_labels(
+    state: State<'_, AppState>,
+) -> Result<Vec<PassphraseLabel>, String> {
+    // MEDIUM-005: Rate limit database operations
+    state.rate_limit.check_db()?;
+
+    state
+        .db
+        .get_passphrase_labels()
+        .map_err(|e| format!("Failed to get passphrase labels: {}", e))
+}
+
+/// Add a new passphrase label to the database
+/// This should be called after successfully storing a passphrase in Keychain
+#[tauri::command]
+pub async fn add_passphrase_label(
+    state: State<'_, AppState>,
+    label: String,
+    description: Option<String>,
+) -> Result<i64, String> {
+    // MEDIUM-005: Rate limit sensitive operations (modifying passphrase data)
+    state.rate_limit.check_sensitive()?;
+
+    validate_label(&label)?;
+
+    state
+        .db
+        .add_passphrase_label(&label, description.as_deref())
+        .map_err(|e| format!("Failed to add passphrase label: {}", e))
+}
+
+/// Delete a passphrase label from the database
+/// This should be called after successfully deleting a passphrase from Keychain
+#[tauri::command]
+pub async fn remove_passphrase_label(
+    state: State<'_, AppState>,
+    label: String,
+) -> Result<bool, String> {
+    // MEDIUM-005: Rate limit sensitive operations (modifying passphrase data)
+    state.rate_limit.check_sensitive()?;
+
+    validate_label(&label)?;
+
+    state
+        .db
+        .delete_passphrase_label(&label)
+        .map_err(|e| format!("Failed to delete passphrase label: {}", e))
+}
+
+/// Update the description for a passphrase label
+#[tauri::command]
+pub async fn update_passphrase_description(
+    state: State<'_, AppState>,
+    label: String,
+    description: Option<String>,
+) -> Result<(), String> {
+    // MEDIUM-005: Rate limit database operations
+    state.rate_limit.check_db()?;
+
+    validate_label(&label)?;
+
+    state
+        .db
+        .update_passphrase_label_description(&label, description.as_deref())
+        .map_err(|e| format!("Failed to update passphrase description: {}", e))
+}
+
+/// Mark a passphrase label as recently used
+/// Called when a passphrase is used for encryption/decryption
+#[tauri::command]
+pub async fn touch_passphrase_label(
+    state: State<'_, AppState>,
+    label: String,
+) -> Result<(), String> {
+    // MEDIUM-005: Rate limit database operations
+    state.rate_limit.check_db()?;
+
+    validate_label(&label)?;
+
+    state
+        .db
+        .touch_passphrase_label(&label)
+        .map_err(|e| format!("Failed to update passphrase timestamp: {}", e))
 }
 
 #[cfg(test)]

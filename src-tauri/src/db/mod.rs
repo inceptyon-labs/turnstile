@@ -1,6 +1,7 @@
 pub mod queries;
 
 use rusqlite::{Connection, Result as SqlResult};
+use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use thiserror::Error;
@@ -13,6 +14,20 @@ pub enum DbError {
     Migration(String),
     #[error("Lock error")]
     Lock,
+    #[error("Encryption error: {0}")]
+    Encryption(String),
+}
+
+/// MEDIUM-003: Derive database encryption key from device-specific data
+/// Uses hardware ID + app identifier to create a consistent key per device
+fn derive_db_key() -> String {
+    let device_id = crate::commands::app_info::get_device_id();
+    let mut hasher = Sha256::new();
+    hasher.update(device_id.as_bytes());
+    hasher.update(b"turnstile_db_encryption_key_v1");
+    let hash = hasher.finalize();
+    // Use full 64 hex chars for the key
+    hex::encode(hash)
 }
 
 /// Thread-safe database connection wrapper
@@ -21,12 +36,24 @@ pub struct Database {
 }
 
 impl Database {
-    /// Open database and run migrations
+    /// Open database with encryption and run migrations
+    /// MEDIUM-003: Database is encrypted using SQLCipher with device-derived key
     pub fn open(path: impl AsRef<Path>) -> Result<Self, DbError> {
-        let conn = Connection::open(path)?;
+        let conn = Connection::open(&path)?;
+
+        // MEDIUM-003: Set encryption key derived from device ID
+        // This ensures the database can only be opened on this device
+        let key = derive_db_key();
+        conn.execute_batch(&format!("PRAGMA key = '{}';", key))?;
 
         // Enable WAL mode for better concurrency
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")?;
+
+        // Verify database is accessible (will fail if wrong key)
+        conn.execute_batch("SELECT count(*) FROM sqlite_master;")
+            .map_err(|e| DbError::Encryption(format!(
+                "Failed to open encrypted database (possibly corrupted or wrong key): {}", e
+            )))?;
 
         let db = Self {
             conn: Arc::new(Mutex::new(conn)),
@@ -38,7 +65,7 @@ impl Database {
         Ok(db)
     }
 
-    /// Open in-memory database for testing
+    /// Open in-memory database for testing (unencrypted)
     pub fn open_memory() -> Result<Self, DbError> {
         let conn = Connection::open_in_memory()?;
 
@@ -72,6 +99,7 @@ impl Database {
             ("004_events", include_str!("migrations/004_events.sql")),
             ("005_job_columns", include_str!("migrations/005_job_columns.sql")),
             ("006_obfuscate_filenames", include_str!("migrations/006_obfuscate_filenames.sql")),
+            ("008_passphrase_labels", include_str!("migrations/008_passphrase_labels.sql")),
         ];
 
         for (name, sql) in migrations {

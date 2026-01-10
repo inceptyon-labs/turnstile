@@ -5,6 +5,7 @@ pub mod crypto;
 pub mod db;
 pub mod events;
 pub mod finder;
+pub mod rate_limit;
 pub mod restore;
 pub mod transport;
 pub mod tray;
@@ -13,12 +14,15 @@ use commands::{catalog, duplicates, jobs, settings};
 use core::queue::JobQueue;
 use db::Database;
 use directories::BaseDirs;
+use rate_limit::RateLimitConfig;
 use std::sync::Arc;
 
 /// Application state shared across commands
 pub struct AppState {
     pub db: Database,
     pub queue: Arc<JobQueue>,
+    /// MEDIUM-005: Rate limiting for commands
+    pub rate_limit: RateLimitConfig,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -49,10 +53,11 @@ pub fn run() {
     // Initialize job queue
     let queue = Arc::new(JobQueue::new());
 
-    // Create app state
+    // Create app state with rate limiting (MEDIUM-005)
     let app_state = AppState {
         db,
         queue,
+        rate_limit: RateLimitConfig::new(),
     };
 
     // Clone db for use in setup closure
@@ -112,6 +117,11 @@ pub fn run() {
             commands::crypto::encrypt_file_with_keychain,
             commands::crypto::decrypt_file_with_keychain,
             commands::crypto::verify_passphrase_exists,
+            commands::crypto::get_passphrase_labels,
+            commands::crypto::add_passphrase_label,
+            commands::crypto::remove_passphrase_label,
+            commands::crypto::update_passphrase_description,
+            commands::crypto::touch_passphrase_label,
             commands::finder::reveal_in_finder,
             commands::finder::open_file,
             commands::finder::open_with_app,
