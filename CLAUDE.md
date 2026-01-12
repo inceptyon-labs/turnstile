@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Turnstile is a macOS desktop app for offloading files from Mac to Unraid storage over flaky LAN. It uses SMB as the fast path with HTTP tus protocol fallback, client-side Age encryption, and a SQLite catalog for browsing/restoring files.
 
-**Status**: Pre-implementation. Specs complete, no source code yet.
+**Status**: Production-ready. Implementation complete, security audit passed.
 
 ## Tech Stack
 
