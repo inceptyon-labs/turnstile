@@ -1,5 +1,9 @@
 # Turnstile
 
+<p align="center">
+  <img src="assets/turnstile-logo.jpeg" alt="Turnstile Logo" width="300">
+</p>
+
 > *"The Turnstile is not just an object. It's a process. What has happened is happening and will happen again."*
 
 A macOS desktop app for **inverting** files from your local machine to persistent Unraid storage, even across degraded networks. When SMB fails, entropy inverts to HTTP. When files are lost, the Catalog preserves their secrets. Client-side Age encryption ensures only you can restore what was inverted.
