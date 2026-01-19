@@ -12,9 +12,13 @@ Turnstile solves a fundamental problem: **local storage is finite, but archive s
 
 - **Dual Transport (Entropy Inversion)**: SMB for forward motion, HTTP tus for temporal fallback
 - **Resumable Uploads**: Network inversions don't halt progress—resume from the exact offset
-- **Client-Side Encryption**: Age encryption with macOS Keychain—your passphrase is the only key
+- **Client-Side Encryption**: Age encryption with macOS Keychain integration—your passphrase is the only key
+- **Encrypted Database**: SQLcipher-protected SQLite catalog—metadata stays secure at rest
 - **Temporal Catalog**: Browse inverted files, search with FTS5, restore what was lost
-- **Atomic Commits**: Temp files with SHA-256/BLAKE3 verification before final inversion
+- **Flexible Hashing**: SHA-256 (default), BLAKE3 (fast), or xxHash64 (blazing non-crypto) per job
+- **Smart Verification**: Full hash or partial (head+tail) mode—verify 100GB in seconds, not minutes
+- **Filename Obfuscation**: Optional SHA-256-based path hashing hides original filenames on server
+- **Atomic Commits**: Temp files verified before final inversion—no partial writes ever
 - **Duplicate Detection**: Warns when path+checksum collide—avoid paradoxes
 
 ## How It Works
@@ -30,14 +34,25 @@ When you offload files, Turnstile doesn't simply copy them forward in time. It *
 
 No file is ever lost in the inversion. The system guarantees atomicity—verification always happens before final commit.
 
+### Hash Algorithm Selection
+
+| Algorithm | Speed | Security | Use Case |
+|-----------|-------|----------|----------|
+| **SHA-256** | ~500 MB/s | Cryptographic | Default. Secure verification for sensitive data |
+| **BLAKE3** | ~2 GB/s | Cryptographic | Fast + secure. Good for large file batches |
+| **xxHash64** | ~10 GB/s | Non-crypto | Integrity checks where security isn't critical |
+
+For **Move operations** (destructive), SHA-256 or BLAKE3 is recommended. xxHash64 is fast but not collision-resistant against adversaries.
+
 ## Tech Stack
 
 - **Framework**: Tauri v2 (native macOS app with web UI)
 - **Backend**: Rust (file walking, hashing, transfers, encryption)
 - **Frontend**: React + TypeScript + Vite (thin UI layer)
-- **Database**: SQLite (WAL mode) with FTS5 for temporal search
-- **Encryption**: Age (passphrase-based, client-side only)
-- **Transport**: SMB (Samba) + tus resumable HTTP
+- **Database**: SQLite (WAL mode) with FTS5 search, SQLcipher encryption
+- **Encryption**: Age v0.10 (passphrase-based, client-side only)
+- **Hashing**: SHA-256, BLAKE3, xxHash64 (selectable per job)
+- **Transport**: SMB (Samba) + tus v1.0.0 resumable HTTP
 - **Package Manager**: Bun
 
 ## Development
@@ -180,9 +195,11 @@ After launching Turnstile, navigate to **Settings** to configure the inversion p
 | **Default Mode** | Copy (safe) or Move (destructive) | Copy preserves originals; Move deletes after verification |
 | **Concurrent Transfers** | 2-4 | Network bandwidth allocation |
 | **Encryption Passphrase** | (your choice) | Only key that decrypts inverted files |
-| **Hash Algorithm** | SHA-256 (default) or BLAKE3 | Checksum verification method |
+| **Hash Algorithm** | SHA-256 (default), BLAKE3, or xxHash64 | Checksum verification method |
+| **Verification Mode** | Full or Partial (head+tail) | Partial reads only first/last 32MB—fast for large files |
+| **Obfuscate Filenames** | Off (default) or On | Hides original paths on server using SHA-256 |
 
-**Recommendation**: Start with **Copy mode** and **SHA-256** until you're confident in the operation.
+**Recommendation**: Start with **Copy mode**, **SHA-256**, and **Full verification** until you're confident in the operation.
 
 ## Usage: Executing the Temporal Operation
 
@@ -261,7 +278,9 @@ src-tauri/src/
 2. **Resumability**: All network operations track offsets in the Catalog. Network failure = restart from last known position.
 3. **Immutability**: Once a file is cataloged and encrypted, only the passphrase can decrypt it.
 4. **Client-Side Encryption**: Server never sees plaintext. Archive is safe even if Unraid is compromised.
-5. **Graceful Degradation**: SMB fails → immediately fallback to HTTP. No user intervention needed.
+5. **Encrypted Metadata**: SQLcipher protects the local catalog—even your file index stays private.
+6. **Filename Obfuscation**: Optional path hashing (128-bit entropy) hides what you're storing on the server.
+7. **Graceful Degradation**: SMB fails → immediately fallback to HTTP. No user intervention needed.
 
 ## The Nolan Theme
 

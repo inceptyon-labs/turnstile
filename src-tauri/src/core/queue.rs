@@ -371,13 +371,19 @@ impl Job {
 /// Request to create a new job
 #[derive(Debug, Clone)]
 pub struct CreateJobRequest {
-    pub source_paths: Vec<String>,
+    pub items: Vec<NewJobItem>,
     pub dest_template: String,
     pub mode: TransferMode,
     pub backend_pref: BackendPreference,
     pub encrypt: bool,
     /// Obfuscate filenames with hash-based names (T621/T622)
     pub obfuscate_filenames: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct NewJobItem {
+    pub source_path: String,
+    pub dest_path: Option<String>,
 }
 
 /// The job queue manager
@@ -456,13 +462,13 @@ impl JobQueue {
         );
 
         // Create job items for each source path
-        for source_path in request.source_paths {
+        for new_item in request.items {
             let item_id = uuid::Uuid::new_v4().to_string();
             let item = JobItem {
                 item_id,
                 job_id: job_id.clone(),
-                source_path,
-                dest_path: String::new(), // Will be computed from template
+                source_path: new_item.source_path,
+                dest_path: new_item.dest_path.unwrap_or_default(),
                 size_bytes: 0,            // Will be filled during scan
                 checksum: None,
                 state: JobItemState::Pending,
@@ -813,7 +819,16 @@ mod tests {
         let queue = JobQueue::new();
 
         let request = CreateJobRequest {
-            source_paths: vec!["/path/to/file1.txt".to_string(), "/path/to/file2.txt".to_string()],
+            items: vec![
+                NewJobItem {
+                    source_path: "/path/to/file1.txt".to_string(),
+                    dest_path: None,
+                },
+                NewJobItem {
+                    source_path: "/path/to/file2.txt".to_string(),
+                    dest_path: None,
+                },
+            ],
             dest_template: "{root}/{device}".to_string(),
             mode: TransferMode::Copy,
             backend_pref: BackendPreference::Auto,
@@ -831,7 +846,10 @@ mod tests {
         let queue = JobQueue::new();
 
         let request = CreateJobRequest {
-            source_paths: vec!["/path/to/file.txt".to_string()],
+            items: vec![NewJobItem {
+                source_path: "/path/to/file.txt".to_string(),
+                dest_path: None,
+            }],
             dest_template: "{root}".to_string(),
             mode: TransferMode::Copy,
             backend_pref: BackendPreference::Auto,
@@ -863,7 +881,10 @@ mod tests {
         let queue = JobQueue::new();
 
         let request = CreateJobRequest {
-            source_paths: vec!["/path/to/file.txt".to_string()],
+            items: vec![NewJobItem {
+                source_path: "/path/to/file.txt".to_string(),
+                dest_path: None,
+            }],
             dest_template: "{root}".to_string(),
             mode: TransferMode::Copy,
             backend_pref: BackendPreference::Auto,

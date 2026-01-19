@@ -1,15 +1,19 @@
 use super::crypto::EncryptionConfig;
 use super::validation::{validate_dest_template, validate_source_paths, validate_uuid};
+use crate::commands::app_info::get_device_id;
 use crate::core::executor::execute_job;
 use crate::core::hash::HashAlgorithm;
+use crate::core::paths::{expand_template, TemplateVars};
 use crate::core::queue::{
     BackendPreference as QueueBackendPref, CreateJobRequest as QueueCreateRequest, Job, JobState,
-    TransferMode,
+    NewJobItem, TransferMode,
 };
 use crate::events::EventEmitter;
 use crate::AppState;
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 use tauri::State;
+use walkdir::WalkDir;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CreateJobRequest {
@@ -98,6 +102,63 @@ fn job_to_info(job: &Job) -> JobInfo {
     }
 }
 
+/// Helper to expand directories into file items
+fn expand_source_paths(
+    paths: &[String],
+    dest_template: &str,
+    smb_mount_path: &str,
+    device_id: &str,
+) -> Result<Vec<NewJobItem>, String> {
+    let mut items = Vec::new();
+
+    for path_str in paths {
+        let path = Path::new(path_str);
+        if !path.exists() {
+            return Err(format!("Path not found: {}", path_str));
+        }
+
+        if path.is_file() {
+            items.push(NewJobItem {
+                source_path: path_str.clone(),
+                dest_path: None,
+            });
+        } else if path.is_dir() {
+            // Recursive walk
+            let parent_dir = path.parent().unwrap_or_else(|| Path::new("/"));
+
+            for entry in WalkDir::new(path).into_iter().filter_map(|e| e.ok()) {
+                if entry.file_type().is_file() {
+                    let entry_path = entry.path();
+                    let entry_path_str = entry_path.to_string_lossy().to_string();
+
+                    // Calculate relative path from parent of the dropped dir
+                    let rel_path = entry_path
+                        .strip_prefix(parent_dir)
+                        .map_err(|e| format!("Failed to strip prefix: {}", e))?;
+
+                    let rel_path_str = rel_path.to_string_lossy().to_string();
+
+                    // Expand template
+                    let vars = TemplateVars::new(
+                        smb_mount_path,
+                        device_id,
+                        &rel_path_str,
+                    );
+
+                    let dest_path = expand_template(dest_template, &vars);
+
+                    items.push(NewJobItem {
+                        source_path: entry_path_str,
+                        dest_path: Some(dest_path),
+                    });
+                }
+            }
+        }
+    }
+
+    Ok(items)
+}
+
 #[tauri::command]
 pub async fn create_job(
     app: tauri::AppHandle,
@@ -135,9 +196,22 @@ pub async fn create_job(
         tracing::info!("SMB mount not available at {}, will use HTTP fallback", smb_mount_path);
     }
 
+    // Expand directories into file items
+    let device_id = get_device_id();
+    let expanded_items = expand_source_paths(
+        &request.source_paths,
+        &request.dest_template,
+        &smb_mount_path,
+        &device_id,
+    )?;
+
+    if expanded_items.is_empty() {
+        return Err("No files found to transfer".to_string());
+    }
+
     // Convert command types to queue types
     let queue_request = QueueCreateRequest {
-        source_paths: request.source_paths,
+        items: expanded_items,
         dest_template: request.dest_template,
         mode: match request.mode {
             JobMode::Copy => TransferMode::Copy,

@@ -261,76 +261,80 @@ pub async fn execute_job(
         }
 
         // Resolve destination path
-        let source_filename = source_path
-            .file_name()
-            .map(|f| f.to_string_lossy().to_string())
-            .unwrap_or_else(|| "unknown".to_string());
+        let dest_path = if !item.dest_path.is_empty() {
+            PathBuf::from(&item.dest_path)
+        } else {
+            let source_filename = source_path
+                .file_name()
+                .map(|f| f.to_string_lossy().to_string())
+                .unwrap_or_else(|| "unknown".to_string());
 
-        let vars = TemplateVars::new(
-            &smb_mount_path,
-            &get_device_id(), // LOW-001: Now using actual device ID
-            &source_filename,
-        );
+            let vars = TemplateVars::new(
+                &smb_mount_path,
+                &get_device_id(),
+                &source_filename,
+            );
 
-        // Check if SMB mount is available for strict validation
-        // IMPORTANT: Use spawn_blocking for SMB filesystem ops to avoid blocking async runtime
-        tracing::info!(job_id = %job_id, item_id = %item_id, "Checking SMB mount availability");
-        let smb_mount_check = smb_mount_path.clone();
-        let smb_available = tokio::task::spawn_blocking(move || {
-            std::path::Path::new(&smb_mount_check).exists()
-        })
-        .await
-        .unwrap_or(false);
-        tracing::info!(job_id = %job_id, item_id = %item_id, smb_available, "SMB mount check complete");
-
-        let dest_path = if smb_available {
-            // SMB mount exists - use strict validation (in blocking task)
-            tracing::info!(job_id = %job_id, item_id = %item_id, "Expanding destination template with validation");
-            let template = job.dest_template.clone();
-            let vars_clone = vars.clone();
-            let expand_result = tokio::task::spawn_blocking(move || {
-                expand_and_validate_template(&template, &vars_clone)
+            // Check if SMB mount is available for strict validation
+            // IMPORTANT: Use spawn_blocking for SMB filesystem ops to avoid blocking async runtime
+            tracing::info!(job_id = %job_id, item_id = %item_id, "Checking SMB mount availability");
+            let smb_mount_check = smb_mount_path.clone();
+            let smb_available = tokio::task::spawn_blocking(move || {
+                std::path::Path::new(&smb_mount_check).exists()
             })
             .await
-            .map_err(|e| format!("Task panicked: {}", e));
+            .unwrap_or(false);
+            tracing::info!(job_id = %job_id, item_id = %item_id, smb_available, "SMB mount check complete");
 
-            match expand_result {
-                Ok(Ok(path)) => {
-                    tracing::info!(job_id = %job_id, item_id = %item_id, dest = %path.display(), "Destination path resolved");
-                    path
+            if smb_available {
+                // SMB mount exists - use strict validation (in blocking task)
+                tracing::info!(job_id = %job_id, item_id = %item_id, "Expanding destination template with validation");
+                let template = job.dest_template.clone();
+                let vars_clone = vars.clone();
+                let expand_result = tokio::task::spawn_blocking(move || {
+                    expand_and_validate_template(&template, &vars_clone)
+                })
+                .await
+                .map_err(|e| format!("Task panicked: {}", e));
+
+                match expand_result {
+                    Ok(Ok(path)) => {
+                        tracing::info!(job_id = %job_id, item_id = %item_id, dest = %path.display(), "Destination path resolved");
+                        path
+                    }
+                    Ok(Err(e)) => {
+                        tracing::error!(
+                            job_id = %job_id,
+                            item_id = %item_id,
+                            error = %e,
+                            "Failed to resolve destination path"
+                        );
+                        mark_item_failed(&queue, &db, &emitter, &job_id, &item_id, &format!("Invalid destination path: {}", e)).await;
+                        all_success = false;
+                        continue;
+                    }
+                    Err(e) => {
+                        tracing::error!(
+                            job_id = %job_id,
+                            item_id = %item_id,
+                            error = %e,
+                            "Template expansion task failed"
+                        );
+                        mark_item_failed(&queue, &db, &emitter, &job_id, &item_id, &format!("Template expansion failed: {}", e)).await;
+                        all_success = false;
+                        continue;
+                    }
                 }
-                Ok(Err(e)) => {
-                    tracing::error!(
-                        job_id = %job_id,
-                        item_id = %item_id,
-                        error = %e,
-                        "Failed to resolve destination path"
-                    );
-                    mark_item_failed(&queue, &db, &emitter, &job_id, &item_id, &format!("Invalid destination path: {}", e)).await;
-                    all_success = false;
-                    continue;
-                }
-                Err(e) => {
-                    tracing::error!(
-                        job_id = %job_id,
-                        item_id = %item_id,
-                        error = %e,
-                        "Template expansion task failed"
-                    );
-                    mark_item_failed(&queue, &db, &emitter, &job_id, &item_id, &format!("Template expansion failed: {}", e)).await;
-                    all_success = false;
-                    continue;
-                }
+            } else {
+                // SMB mount not available - expand template for HTTP transfer
+                // HTTP/tus handles the actual file storage on the server side
+                tracing::info!(
+                    job_id = %job_id,
+                    item_id = %item_id,
+                    "SMB mount not available, will use HTTP fallback"
+                );
+                PathBuf::from(expand_template(&job.dest_template, &vars))
             }
-        } else {
-            // SMB mount not available - expand template for HTTP transfer
-            // HTTP/tus handles the actual file storage on the server side
-            tracing::info!(
-                job_id = %job_id,
-                item_id = %item_id,
-                "SMB mount not available, will use HTTP fallback"
-            );
-            PathBuf::from(expand_template(&job.dest_template, &vars))
         };
 
         // Update dest_path and checksum in queue
