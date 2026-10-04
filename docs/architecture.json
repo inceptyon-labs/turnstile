@@ -1,0 +1,432 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Turnstile System Overview",
+    "output": ".archify/architecture-turnstile-overview-20261003-201435/turnstile-overview.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:inceptyon-labs/turnstile.git",
+      "link_mode": "local-only",
+      "revision": "f24119df8f600208a75561823bf1743627467019"
+    }
+  },
+  "components": [
+    {
+      "id": "ui",
+      "type": "frontend",
+      "label": "React UI",
+      "sublabel": "Queue, Catalog, Settings",
+      "pos": [
+        40,
+        220
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "src/main.tsx",
+          "line": 10,
+          "end_line": 12
+        },
+        {
+          "path": "src/components/Queue/Queue.tsx",
+          "line": 140,
+          "end_line": 146,
+          "label": "app_event listener"
+        }
+      ]
+    },
+    {
+      "id": "cmd",
+      "type": "backend",
+      "label": "Command layer",
+      "sublabel": "Tauri commands",
+      "pos": [
+        290,
+        220
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "src-tauri/src/lib.rs",
+          "line": 88
+        },
+        {
+          "path": "src-tauri/src/commands/jobs.rs",
+          "line": 329,
+          "end_line": 331,
+          "label": "spawn executor"
+        }
+      ]
+    },
+    {
+      "id": "queue",
+      "type": "backend",
+      "label": "Job queue",
+      "sublabel": "state machine, in memory",
+      "pos": [
+        415,
+        60
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "src-tauri/src/core/queue.rs",
+          "line": 390
+        }
+      ]
+    },
+    {
+      "id": "exec",
+      "type": "backend",
+      "label": "Job executor",
+      "sublabel": "hash, transfer, catalog",
+      "pos": [
+        540,
+        220
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "src-tauri/src/core/executor.rs",
+          "line": 42
+        },
+        {
+          "path": "src-tauri/src/core/executor.rs",
+          "line": 406
+        }
+      ]
+    },
+    {
+      "id": "orch",
+      "type": "backend",
+      "label": "Transfer orchestrator",
+      "sublabel": "SMB first, tus fallback",
+      "pos": [
+        840,
+        220
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "src-tauri/src/transport/orchestrator.rs",
+          "line": 407,
+          "end_line": 412
+        },
+        {
+          "path": "src-tauri/src/transport/orchestrator.rs",
+          "line": 686,
+          "end_line": 705,
+          "label": "tus fallback"
+        }
+      ]
+    },
+    {
+      "id": "crypto",
+      "type": "security",
+      "label": "Age encryption",
+      "sublabel": "client-side, passphrase",
+      "pos": [
+        840,
+        380
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "src-tauri/src/crypto/age.rs",
+          "line": 49
+        },
+        {
+          "path": "src-tauri/src/transport/orchestrator.rs",
+          "line": 312
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "Catalog DB",
+      "sublabel": "SQLCipher, FTS5",
+      "pos": [
+        415,
+        380
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "src-tauri/src/db/mod.rs",
+          "line": 41,
+          "end_line": 50
+        },
+        {
+          "path": "src-tauri/src/core/executor.rs",
+          "line": 670
+        }
+      ]
+    },
+    {
+      "id": "keychain",
+      "type": "external",
+      "label": "macOS Keychain",
+      "sublabel": "passphrase store",
+      "pos": [
+        40,
+        380
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "src-tauri/src/crypto/age.rs",
+          "line": 193,
+          "end_line": 200
+        },
+        {
+          "path": "src-tauri/src/commands/jobs.rs",
+          "line": 316
+        }
+      ]
+    },
+    {
+      "id": "tusd",
+      "type": "backend",
+      "label": "tusd server",
+      "sublabel": "Docker :1080 /files",
+      "pos": [
+        1150,
+        60
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "tag": "tus v1",
+      "sources": [
+        {
+          "path": "server/docker-compose.yml",
+          "line": 15,
+          "end_line": 20
+        },
+        {
+          "path": "server/hooks/pre-create",
+          "line": 1,
+          "label": "path checks"
+        }
+      ]
+    },
+    {
+      "id": "share",
+      "type": "database",
+      "label": "Unraid share",
+      "sublabel": "/mnt/user/Turnstile",
+      "pos": [
+        1150,
+        220
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "src-tauri/src/transport/smb.rs",
+          "line": 316,
+          "end_line": 318,
+          "label": "atomic rename"
+        },
+        {
+          "path": "server/hooks/post-finish",
+          "line": 36
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "macOS host (Tauri app)",
+      "wraps": [
+        "ui",
+        "cmd",
+        "queue",
+        "exec",
+        "orch",
+        "crypto",
+        "db",
+        "keychain"
+      ]
+    },
+    {
+      "kind": "security-group",
+      "label": "Unraid, LAN only",
+      "wraps": [
+        "tusd",
+        "share"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "ui-to-cmd",
+      "from": "ui",
+      "to": "cmd",
+      "label": "invoke",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cmd-to-queue",
+      "from": "cmd",
+      "to": "queue",
+      "label": "create job"
+    },
+    {
+      "id": "cmd-to-exec",
+      "from": "cmd",
+      "to": "exec",
+      "label": "spawn",
+      "variant": "emphasis"
+    },
+    {
+      "id": "exec-to-queue",
+      "from": "exec",
+      "to": "queue",
+      "label": "item state"
+    },
+    {
+      "id": "exec-to-orch",
+      "from": "exec",
+      "to": "orch",
+      "label": "transfer_file",
+      "variant": "emphasis"
+    },
+    {
+      "id": "orch-to-crypto",
+      "from": "orch",
+      "to": "crypto",
+      "label": "encrypt",
+      "variant": "security"
+    },
+    {
+      "id": "orch-to-share",
+      "from": "orch",
+      "to": "share",
+      "label": "SMB copy",
+      "variant": "emphasis"
+    },
+    {
+      "id": "orch-to-tusd",
+      "from": "orch",
+      "to": "tusd",
+      "label": "tus on fallback",
+      "variant": "dashed"
+    },
+    {
+      "id": "tusd-to-share",
+      "from": "tusd",
+      "to": "share",
+      "label": "hook moves file",
+      "variant": "dashed"
+    },
+    {
+      "id": "exec-to-db",
+      "from": "exec",
+      "to": "db",
+      "label": "catalog entry"
+    },
+    {
+      "id": "cmd-to-db",
+      "from": "cmd",
+      "to": "db",
+      "label": "search, settings"
+    },
+    {
+      "id": "cmd-to-keychain",
+      "from": "cmd",
+      "to": "keychain",
+      "label": "passphrase",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "right"
+    },
+    {
+      "id": "exec-to-ui",
+      "from": "exec",
+      "to": "ui",
+      "label": "app_event",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "top",
+      "via": [
+        [
+          615,
+          34
+        ],
+        [
+          115,
+          34
+        ]
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Primary path",
+      "items": [
+        "UI invokes start_job; the command layer reads the passphrase and spawns the executor",
+        "Executor hashes each file and calls the orchestrator",
+        "SMB copy writes a temp file, verifies, then renames atomically",
+        "Executor records the file in the catalog and emits progress"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Fallback",
+      "items": [
+        "When SMB is unavailable or fails, the orchestrator uploads over tus",
+        "The selector sticks with HTTP for the rest of the job"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Trust boundaries",
+      "items": [
+        "Encryption happens on the Mac before any bytes leave",
+        "Passphrase stays in Rust and comes from the Keychain",
+        "tusd pre-create hook rejects path traversal and paths outside the base",
+        "Catalog DB is SQLCipher keyed from a device-derived key"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Restore",
+      "items": [
+        "restore_files copies from the mounted share by catalog path",
+        "HTTP restore is not supported yet"
+      ]
+    }
+  ]
+}

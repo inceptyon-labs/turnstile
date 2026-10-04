@@ -62,3 +62,6 @@ logs/
 
 # Specs backup files (already migrated)
 *.md-bak.md
+
+# Archify diagram output (local, regenerated on demand)
+.archify/
