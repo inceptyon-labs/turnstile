@@ -37,7 +37,7 @@ impl Database {
         self.with_conn(|conn| {
             conn.execute(
                 "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, ?)",
-                params![key, value, chrono::Utc::now().timestamp()],
+                params![key, value, time::OffsetDateTime::now_utc().unix_timestamp()],
             )?;
             Ok(())
         })
@@ -55,7 +55,7 @@ impl Database {
             conn.execute(
                 "INSERT INTO jobs (job_id, created_at, mode, backend_pref, status, dest_template)
                  VALUES (?, ?, ?, ?, 'active', ?)",
-                params![job_id, chrono::Utc::now().timestamp(), mode, backend_pref, dest_template],
+                params![job_id, time::OffsetDateTime::now_utc().unix_timestamp(), mode, backend_pref, dest_template],
             )?;
             Ok(())
         })
@@ -115,7 +115,7 @@ impl Database {
                         item.is_encrypted,
                         item.bytes_transferred as i64,
                         item.error_message,
-                        chrono::Utc::now().timestamp(),
+                        time::OffsetDateTime::now_utc().unix_timestamp(),
                     ],
                 )?;
             }
@@ -237,7 +237,7 @@ impl Database {
         size_bytes: u64,
         is_encrypted: bool,
     ) -> Result<(), DbError> {
-        let now = chrono::Utc::now().timestamp();
+        let now = time::OffsetDateTime::now_utc().unix_timestamp();
         self.with_conn(|conn| {
             conn.execute(
                 "INSERT INTO job_items (item_id, job_id, source_path, size_bytes, status, is_encrypted, created_at, updated_at)
@@ -252,7 +252,7 @@ impl Database {
         self.with_conn(|conn| {
             conn.execute(
                 "UPDATE job_items SET status = ?, updated_at = ? WHERE item_id = ?",
-                params![status, chrono::Utc::now().timestamp(), item_id],
+                params![status, time::OffsetDateTime::now_utc().unix_timestamp(), item_id],
             )?;
             Ok(())
         })
@@ -262,7 +262,7 @@ impl Database {
         self.with_conn(|conn| {
             conn.execute(
                 "UPDATE job_items SET bytes_transferred = ?, updated_at = ? WHERE item_id = ?",
-                params![bytes_transferred as i64, chrono::Utc::now().timestamp(), item_id],
+                params![bytes_transferred as i64, time::OffsetDateTime::now_utc().unix_timestamp(), item_id],
             )?;
             Ok(())
         })
@@ -291,7 +291,7 @@ impl Database {
                     dest_path,
                     checksum,
                     size_bytes as i64,
-                    chrono::Utc::now().timestamp(),
+                    time::OffsetDateTime::now_utc().unix_timestamp(),
                     is_encrypted,
                     original_filename,
                     device_id,
@@ -495,7 +495,7 @@ impl Database {
         })
     }
 
-    /// List all catalog files for tree view browsing (T503)
+    /// List all catalog files for tree view browsing
     /// Returns files ordered by source path for easy tree construction
     pub fn list_all_catalog_files(&self, limit: u32) -> Result<Vec<CatalogFile>, DbError> {
         self.with_conn(|conn| {
@@ -609,7 +609,7 @@ impl Database {
         total_size: u64,
         offset: u64,
     ) -> Result<(), DbError> {
-        let now = chrono::Utc::now().timestamp();
+        let now = time::OffsetDateTime::now_utc().unix_timestamp();
         self.with_conn(|conn| {
             conn.execute(
                 "INSERT INTO http_upload_state (item_id, upload_url, total_size, offset, created_at, updated_at)
@@ -627,7 +627,7 @@ impl Database {
         self.with_conn(|conn| {
             conn.execute(
                 "UPDATE http_upload_state SET offset = MAX(offset, ?1), updated_at = ?2 WHERE item_id = ?3",
-                params![offset as i64, chrono::Utc::now().timestamp(), item_id],
+                params![offset as i64, time::OffsetDateTime::now_utc().unix_timestamp(), item_id],
             )?;
             Ok(())
         })
@@ -679,7 +679,7 @@ impl Database {
                 "INSERT INTO events (timestamp, level, category, message, job_id, item_id)
                  VALUES (?, ?, ?, ?, ?, ?)",
                 params![
-                    chrono::Utc::now().timestamp(),
+                    time::OffsetDateTime::now_utc().unix_timestamp(),
                     level,
                     category,
                     message,
@@ -691,7 +691,7 @@ impl Database {
         })
     }
 
-    /// T801: Get recent events with optional filters
+    /// Get recent events with optional filters
     pub fn get_events(
         &self,
         level: Option<&str>,
@@ -745,9 +745,9 @@ impl Database {
         })
     }
 
-    /// T801: Clear old events (older than specified days)
+    /// Clear old events (older than specified days)
     pub fn clear_old_events(&self, days_old: u32) -> Result<u64, DbError> {
-        let cutoff = chrono::Utc::now().timestamp() - (days_old as i64 * 24 * 60 * 60);
+        let cutoff = time::OffsetDateTime::now_utc().unix_timestamp() - (days_old as i64 * 24 * 60 * 60);
         self.with_conn(|conn| {
             let deleted = conn.execute(
                 "DELETE FROM events WHERE timestamp < ?",
@@ -855,7 +855,7 @@ pub struct HttpUploadState {
     pub offset: u64,
 }
 
-/// MEDIUM-004: Passphrase label stored in backend
+/// Passphrase label stored in backend
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct PassphraseLabel {
     pub id: i64,
@@ -866,14 +866,14 @@ pub struct PassphraseLabel {
 }
 
 impl Database {
-    // MEDIUM-004: Passphrase label queries
+    // Passphrase label queries
 
     /// Add a new passphrase label to the database
     pub fn add_passphrase_label(&self, label: &str, description: Option<&str>) -> Result<i64, DbError> {
         self.with_conn(|conn| {
             conn.execute(
                 "INSERT INTO passphrase_labels (label, description, created_at) VALUES (?, ?, ?)",
-                params![label, description, chrono::Utc::now().timestamp()],
+                params![label, description, time::OffsetDateTime::now_utc().unix_timestamp()],
             )?;
             Ok(conn.last_insert_rowid())
         })
@@ -929,7 +929,7 @@ impl Database {
         self.with_conn(|conn| {
             conn.execute(
                 "UPDATE passphrase_labels SET last_used_at = ? WHERE label = ?",
-                params![chrono::Utc::now().timestamp(), label],
+                params![time::OffsetDateTime::now_utc().unix_timestamp(), label],
             )?;
             Ok(())
         })

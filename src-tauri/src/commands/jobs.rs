@@ -22,10 +22,10 @@ pub struct CreateJobRequest {
     pub mode: JobMode,
     pub backend_pref: BackendPreference,
     pub encrypt: bool,
-    /// HIGH-001: Keychain label for encryption passphrase (replaces direct passphrase)
+    /// Keychain label for the encryption passphrase
     /// The passphrase is retrieved from Keychain and never exposed to frontend
     pub keychain_label: Option<String>,
-    /// Obfuscate filenames with hash-based names (T621/T622)
+    /// Obfuscate filenames with hash-based names
     #[serde(default)]
     pub obfuscate_filenames: bool,
 }
@@ -299,7 +299,7 @@ pub async fn create_job(
 
     tracing::info!(verify_moves_fully, "Move verification mode");
 
-    // HIGH-001: Retrieve passphrase from Keychain if encryption is enabled
+    // Retrieve passphrase from Keychain if encryption is enabled
     // The passphrase never leaves the Rust backend
     let passphrase = if request.encrypt {
         let keychain_label = request.keychain_label.as_ref()

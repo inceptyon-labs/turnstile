@@ -18,8 +18,8 @@ pub enum DbError {
     Encryption(String),
 }
 
-/// MEDIUM-003: Derive database encryption key from device-specific data
-/// Uses hardware ID + app identifier to create a consistent key per device
+/// Derive the database encryption key from this install's device ID
+/// (pinned by `app_info::init_device_id`, so it survives hostname changes)
 fn derive_db_key() -> String {
     let device_id = crate::commands::app_info::get_device_id();
     let mut hasher = Sha256::new();
@@ -37,12 +37,11 @@ pub struct Database {
 
 impl Database {
     /// Open database with encryption and run migrations
-    /// MEDIUM-003: Database is encrypted using SQLCipher with device-derived key
+    /// The database is encrypted with SQLCipher using the device-derived key
     pub fn open(path: impl AsRef<Path>) -> Result<Self, DbError> {
         let conn = Connection::open(&path)?;
 
-        // MEDIUM-003: Set encryption key derived from device ID
-        // This ensures the database can only be opened on this device
+        // Set the encryption key derived from the device ID
         let key = derive_db_key();
         conn.execute_batch(&format!("PRAGMA key = '{}';", key))?;
 
@@ -114,7 +113,7 @@ impl Database {
                 conn.execute_batch(sql)?;
                 conn.execute(
                     "INSERT INTO migrations (name, applied_at) VALUES (?, ?)",
-                    rusqlite::params![name, chrono::Utc::now().timestamp()],
+                    rusqlite::params![name, time::OffsetDateTime::now_utc().unix_timestamp()],
                 )?;
                 tracing::info!("Applied migration: {}", name);
             }

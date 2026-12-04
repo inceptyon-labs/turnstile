@@ -3,63 +3,92 @@
 use crate::constants;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::path::Path;
 use std::sync::OnceLock;
 
-/// Cached device ID to avoid repeated system calls
+/// This install's device ID, fixed for the life of the install
 static DEVICE_ID: OnceLock<String> = OnceLock::new();
 
-/// Get a stable device identifier for this machine.
+/// File beside the database that pins the device ID
+const DEVICE_ID_FILE: &str = "device_id";
+
+/// Load this install's device ID from `app_dir`, creating it on first run.
 ///
-/// LOW-001: Implements device ID derivation instead of hardcoded "default_device".
-/// On macOS, uses the hardware UUID from IOKit. On other platforms, falls back
-/// to hostname hash. The ID is hashed with SHA-256 and truncated for privacy.
+/// The ID keys the database (`db::derive_db_key`) and fills the `{device}` path
+/// template, so it must not change once an install has data. It is derived once,
+/// written to `device_id` beside the database, and read back on every later launch,
+/// so a hostname change can no longer lock the database.
+///
+/// Call this before opening the database.
+pub fn init_device_id(app_dir: &Path) -> String {
+    DEVICE_ID.get_or_init(|| load_or_create_device_id(app_dir)).clone()
+}
+
+fn load_or_create_device_id(app_dir: &Path) -> String {
+    let file = app_dir.join(DEVICE_ID_FILE);
+    if let Ok(stored) = std::fs::read_to_string(&file) {
+        let stored = stored.trim();
+        if is_device_id(stored) {
+            return stored.to_string();
+        }
+    }
+
+    // Databases created before the ID was pinned are keyed by the hostname:
+    // the old IOPlatformUUID parse never matched, so the hostname fallback
+    // always ran. Keep that ID for them; new installs use the hardware UUID.
+    let raw = if app_dir.join(constants::DATABASE_FILENAME).exists() {
+        hostname_fallback()
+    } else {
+        get_raw_device_id()
+    };
+    let id = hash_device_id(&raw);
+    if let Err(e) = std::fs::write(&file, &id) {
+        tracing::warn!("Failed to save device ID to {}: {}", file.display(), e);
+    }
+    id
+}
+
+/// Get this install's device identifier.
+///
+/// Returns the ID loaded by `init_device_id`. Before that runs (unit tests), it
+/// derives one from the hardware UUID without saving it.
 ///
 /// Returns a 16-character hex string (64-bit identifier).
 pub fn get_device_id() -> String {
-    DEVICE_ID.get_or_init(|| {
-        let raw_id = get_raw_device_id();
-
-        // Hash for privacy and consistent length
-        let mut hasher = Sha256::new();
-        hasher.update(raw_id.as_bytes());
-        hasher.update(b"turnstile_device_salt"); // Salt for additional uniqueness
-        let hash = hasher.finalize();
-
-        // Return first 16 hex chars (8 bytes = 64 bits)
-        hex::encode(&hash[..8])
-    }).clone()
+    DEVICE_ID
+        .get_or_init(|| hash_device_id(&get_raw_device_id()))
+        .clone()
 }
 
-/// Get raw device identifier from the OS
+/// Hash a raw identifier into a device ID: SHA-256 with a salt, truncated for privacy.
+fn hash_device_id(raw_id: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(raw_id.as_bytes());
+    hasher.update(b"turnstile_device_salt");
+    let hash = hasher.finalize();
+
+    // First 16 hex chars (8 bytes = 64 bits)
+    hex::encode(&hash[..8])
+}
+
+fn is_device_id(s: &str) -> bool {
+    s.len() == 16 && s.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Get raw device identifier from the OS: the hardware UUID on macOS, the hostname elsewhere
 fn get_raw_device_id() -> String {
     #[cfg(target_os = "macos")]
     {
-        // Try to get hardware UUID via ioreg command
         if let Ok(output) = std::process::Command::new("ioreg")
             .args(["-rd1", "-c", "IOPlatformExpertDevice"])
             .output()
         {
             let stdout = String::from_utf8_lossy(&output.stdout);
-            // Look for IOPlatformUUID line
-            for line in stdout.lines() {
-                if line.contains("IOPlatformUUID") {
-                    // Extract the UUID value
-                    if let Some(start) = line.find('"') {
-                        if let Some(end) = line.rfind('"') {
-                            if start < end {
-                                let uuid = &line[start + 1..end];
-                                // Filter to just the UUID part (last quoted value)
-                                if uuid.len() == 36 && uuid.contains('-') {
-                                    return uuid.to_string();
-                                }
-                            }
-                        }
-                    }
-                }
+            if let Some(uuid) = parse_platform_uuid(&stdout) {
+                return uuid;
             }
         }
 
-        // Fallback to hostname
         hostname_fallback()
     }
 
@@ -67,6 +96,16 @@ fn get_raw_device_id() -> String {
     {
         hostname_fallback()
     }
+}
+
+/// Extract the value from ioreg's `"IOPlatformUUID" = "XXXXXXXX-...."` line
+fn parse_platform_uuid(ioreg_output: &str) -> Option<String> {
+    let line = ioreg_output
+        .lines()
+        .find(|line| line.contains("\"IOPlatformUUID\""))?;
+    // Fields split on quotes: indent, key, " = ", value
+    let uuid = line.split('"').nth(3)?;
+    (uuid.len() == 36 && uuid.contains('-')).then(|| uuid.to_string())
 }
 
 /// Fallback: use hostname as device identifier
@@ -268,6 +307,30 @@ pub fn get_system_info() -> SystemInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_parse_platform_uuid() {
+        let out = "+-o Mac  <class IOPlatformExpertDevice>\n    \"IOPlatformSerialNumber\" = \"X\"\n    \"IOPlatformUUID\" = \"12345678-ABCD-4EF0-9876-0123456789AB\"\n";
+        assert_eq!(
+            parse_platform_uuid(out).as_deref(),
+            Some("12345678-ABCD-4EF0-9876-0123456789AB")
+        );
+        assert_eq!(parse_platform_uuid("no uuid here"), None);
+    }
+
+    #[test]
+    fn test_device_id_is_pinned_once_created() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(DEVICE_ID_FILE), "0123456789abcdef\n").unwrap();
+        assert_eq!(load_or_create_device_id(dir.path()), "0123456789abcdef");
+
+        // An existing database without a pinned ID keeps the hostname-derived ID it was keyed with
+        let legacy = tempfile::tempdir().unwrap();
+        std::fs::write(legacy.path().join(constants::DATABASE_FILENAME), b"").unwrap();
+        let id = load_or_create_device_id(legacy.path());
+        assert_eq!(id, hash_device_id(&hostname_fallback()));
+        assert_eq!(std::fs::read_to_string(legacy.path().join(DEVICE_ID_FILE)).unwrap(), id);
+    }
 
     #[test]
     fn test_get_app_version() {

@@ -1,9 +1,9 @@
-//! T701: System tray / menu bar icon implementation
+//! System tray / menu bar icon implementation
 //!
 //! Provides menu bar mode for Turnstile, allowing the app to run
 //! as a menu bar app.
 //!
-//! Note (T702): Tauri v2's tray icon API does not currently support drag-drop
+//! Note: Tauri v2's tray icon API does not currently support drag-drop
 //! file events. This would require native macOS APIs (NSStatusItem's drag-drop
 //! delegate) which is not exposed through Tauri. Users should drag files to the
 //! main window instead. See: https://github.com/tauri-apps/tauri/issues for
@@ -54,8 +54,7 @@ pub fn init_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
     // Build the tray icon
     let _tray = TrayIconBuilder::new()
-        .icon(icon)
-        .icon_as_template(true) // Use as template for macOS dark/light mode
+        .icon_templated(icon) // Template image so macOS adapts it to dark/light mode
         .menu(&menu)
         .show_menu_on_left_click(false) // Left click shows window, right click shows menu
         .tooltip("Turnstile - File Offload")

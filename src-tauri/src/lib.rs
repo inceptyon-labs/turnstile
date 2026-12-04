@@ -21,7 +21,7 @@ use std::sync::Arc;
 pub struct AppState {
     pub db: Database,
     pub queue: Arc<JobQueue>,
-    /// MEDIUM-005: Rate limiting for commands
+    /// Rate limiting for commands
     pub rate_limit: RateLimitConfig,
 }
 
@@ -42,7 +42,10 @@ pub fn run() {
 
     std::fs::create_dir_all(&app_dir).expect("Failed to create app directory");
 
-    let db_path = app_dir.join("turnstile.db");
+    // Pin the device ID before opening the database: the database key derives from it
+    commands::app_info::init_device_id(&app_dir);
+
+    let db_path = app_dir.join(constants::DATABASE_FILENAME);
     let db = Database::open(&db_path).expect("Failed to open database");
 
     // Log app startup event
@@ -53,7 +56,7 @@ pub fn run() {
     // Initialize job queue
     let queue = Arc::new(JobQueue::new());
 
-    // Create app state with rate limiting (MEDIUM-005)
+    // Create app state with rate limiting
     let app_state = AppState {
         db,
         queue,
@@ -73,7 +76,7 @@ pub fn run() {
                 tracing::error!("Failed to initialize system tray: {}", e);
             }
 
-            // Apply saved app mode preference (T704)
+            // Apply saved app mode preference
             let app_mode = db_for_setup
                 .get_setting("app_mode")
                 .unwrap_or(None)

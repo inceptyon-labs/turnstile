@@ -20,7 +20,7 @@ Turnstile is designed with the following security principles:
 
 1. **Client-side encryption**: Files are encrypted on your Mac before transfer using Age encryption
 2. **LAN-only access**: The application only operates on local area networks, never exposing data to the internet
-3. **Device-bound database key**: The local catalog's SQLCipher key is derived from this Mac's hardware UUID
+3. **Device-bound database key**: The local catalog's SQLCipher key is derived from a per-install device ID (from the hardware UUID on new installs), pinned in a `device_id` file beside the database
 4. **Atomic operations**: All file transfers use temporary files with verification before final placement
 5. **Secure credential storage**: Passphrases are stored in macOS Keychain, never in plain text
 
@@ -42,7 +42,7 @@ Turnstile does NOT protect against:
 - **Algorithm**: Age (modern AEAD encryption)
 - **Passphrase storage**: macOS Keychain, one entry per passphrase label
 - **Passphrase handling**: Passphrases only exist in Keychain, never sent to frontend or logged
-- **Database encryption**: SQLite database encrypted using SQLCipher with device-derived keys
+- **Database encryption**: SQLite database encrypted using SQLCipher with a key derived from the device ID. This keeps the catalog unreadable when only the `.db` file is copied; it is not a secret from anyone who can read your user account's files
 
 ### Data Handling
 

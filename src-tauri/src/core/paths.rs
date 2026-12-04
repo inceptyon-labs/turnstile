@@ -212,9 +212,6 @@ pub fn validate_source_path(path: impl AsRef<Path>) -> Result<PathBuf, PathError
         .map_err(|_| PathError::NotFound(path.display().to_string()))
 }
 
-// LOW-002: Removed deprecated validate_safe function.
-// Use normalize_within_base() for secure path validation instead.
-
 /// Template variables for destination path expansion
 #[derive(Debug, Clone)]
 pub struct TemplateVars {
@@ -228,13 +225,13 @@ pub struct TemplateVars {
 
 impl TemplateVars {
     pub fn new(root: &str, device: &str, source_relpath: &str) -> Self {
-        let now = chrono::Utc::now();
+        let now = time::OffsetDateTime::now_utc();
         Self {
             root: root.to_string(),
             device: device.to_string(),
-            yyyy: now.format("%Y").to_string(),
-            mm: now.format("%m").to_string(),
-            dd: now.format("%d").to_string(),
+            yyyy: format!("{:04}", now.year()),
+            mm: format!("{:02}", u8::from(now.month())),
+            dd: format!("{:02}", now.day()),
             source_relpath: source_relpath.to_string(),
         }
     }
@@ -369,8 +366,6 @@ mod tests {
             PathBuf::from("/baz")
         );
     }
-
-    // LOW-002: Removed test for deprecated validate_safe function
 
     #[test]
     fn test_expand_template() {

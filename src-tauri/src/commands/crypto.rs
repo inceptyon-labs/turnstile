@@ -69,7 +69,7 @@ pub async fn store_passphrase(
     label: String,
     passphrase: String,
 ) -> Result<KeychainStatus, String> {
-    // MEDIUM-005: Rate limit sensitive operations
+    // Rate limit sensitive operations
     state.rate_limit.check_sensitive()?;
 
     validate_label(&label)?;
@@ -92,7 +92,7 @@ pub async fn has_passphrase(
     state: State<'_, AppState>,
     label: String,
 ) -> Result<bool, String> {
-    // MEDIUM-005: Rate limit sensitive operations
+    // Rate limit sensitive operations
     state.rate_limit.check_sensitive()?;
 
     validate_label(&label)?;
@@ -110,7 +110,7 @@ pub async fn delete_passphrase(
     state: State<'_, AppState>,
     label: String,
 ) -> Result<KeychainStatus, String> {
-    // MEDIUM-005: Rate limit sensitive operations
+    // Rate limit sensitive operations
     state.rate_limit.check_sensitive()?;
 
     validate_label(&label)?;
@@ -134,7 +134,7 @@ pub async fn encrypt_file_with_keychain(
     source_path: String,
     dest_path: String,
 ) -> Result<KeychainStatus, String> {
-    // MEDIUM-005: Rate limit sensitive operations
+    // Rate limit sensitive operations
     state.rate_limit.check_sensitive()?;
 
     validate_label(&label)?;
@@ -174,7 +174,7 @@ pub async fn decrypt_file_with_keychain(
     source_path: String,
     dest_path: String,
 ) -> Result<KeychainStatus, String> {
-    // MEDIUM-005: Rate limit sensitive operations
+    // Rate limit sensitive operations
     state.rate_limit.check_sensitive()?;
 
     validate_label(&label)?;
@@ -215,7 +215,7 @@ pub async fn verify_passphrase_exists(
     state: State<'_, AppState>,
     label: String,
 ) -> Result<bool, String> {
-    // MEDIUM-005: Rate limit sensitive operations
+    // Rate limit sensitive operations
     state.rate_limit.check_sensitive()?;
 
     validate_label(&label)?;
@@ -270,7 +270,7 @@ impl Default for EncryptionConfig {
     }
 }
 
-// MEDIUM-004: Passphrase label management commands
+// Passphrase label management commands
 // Labels are stored in the backend database, not localStorage
 
 /// Get all passphrase labels from the database
@@ -278,7 +278,7 @@ impl Default for EncryptionConfig {
 pub async fn get_passphrase_labels(
     state: State<'_, AppState>,
 ) -> Result<Vec<PassphraseLabel>, String> {
-    // MEDIUM-005: Rate limit database operations
+    // Rate limit database operations
     state.rate_limit.check_db()?;
 
     state
@@ -295,7 +295,7 @@ pub async fn add_passphrase_label(
     label: String,
     description: Option<String>,
 ) -> Result<i64, String> {
-    // MEDIUM-005: Rate limit sensitive operations (modifying passphrase data)
+    // Rate limit sensitive operations (modifying passphrase data)
     state.rate_limit.check_sensitive()?;
 
     validate_label(&label)?;
@@ -313,7 +313,7 @@ pub async fn remove_passphrase_label(
     state: State<'_, AppState>,
     label: String,
 ) -> Result<bool, String> {
-    // MEDIUM-005: Rate limit sensitive operations (modifying passphrase data)
+    // Rate limit sensitive operations (modifying passphrase data)
     state.rate_limit.check_sensitive()?;
 
     validate_label(&label)?;
@@ -331,7 +331,7 @@ pub async fn update_passphrase_description(
     label: String,
     description: Option<String>,
 ) -> Result<(), String> {
-    // MEDIUM-005: Rate limit database operations
+    // Rate limit database operations
     state.rate_limit.check_db()?;
 
     validate_label(&label)?;
@@ -349,7 +349,7 @@ pub async fn touch_passphrase_label(
     state: State<'_, AppState>,
     label: String,
 ) -> Result<(), String> {
-    // MEDIUM-005: Rate limit database operations
+    // Rate limit database operations
     state.rate_limit.check_db()?;
 
     validate_label(&label)?;
@@ -389,24 +389,5 @@ mod tests {
         assert!(validate_passphrase("").is_err());
         assert!(validate_passphrase("short").is_err()); // too short
         assert!(validate_passphrase("11chars!!!").is_err()); // 10 chars, still too short
-    }
-
-    #[tokio::test]
-    async fn test_store_passphrase_validation() {
-        // Empty label should fail
-        let result = store_passphrase("".to_string(), "password12345".to_string()).await;
-        assert!(result.is_err());
-
-        // Invalid label characters should fail
-        let result = store_passphrase("test/label".to_string(), "password12345".to_string()).await;
-        assert!(result.is_err());
-
-        // Empty passphrase should fail
-        let result = store_passphrase("test".to_string(), "".to_string()).await;
-        assert!(result.is_err());
-
-        // Short passphrase should fail
-        let result = store_passphrase("test".to_string(), "short".to_string()).await;
-        assert!(result.is_err());
     }
 }

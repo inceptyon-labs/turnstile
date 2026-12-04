@@ -1,4 +1,4 @@
-//! MEDIUM-005: Rate limiting for Tauri commands
+//! Rate limiting for Tauri commands
 //!
 //! Prevents brute-force attacks and abuse of sensitive commands.
 

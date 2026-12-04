@@ -109,7 +109,7 @@ pub async fn execute_job(
         TransferOrchestrator::with_encryption_and_obfuscation(
             config,
             job.mode,
-            get_device_id(), // LOW-001: Now using actual device ID
+            get_device_id(),
             passphrase.clone().unwrap(),
             job.obfuscate_filenames,
             hash_algorithm,
@@ -119,7 +119,7 @@ pub async fn execute_job(
         let mut orch = TransferOrchestrator::new(
             config,
             job.mode,
-            get_device_id(), // LOW-001: Now using actual device ID
+            get_device_id(),
             hash_algorithm,
             verify_moves_fully,
         );
@@ -665,7 +665,7 @@ fn add_to_catalog(
     };
 
     let file_id = uuid::Uuid::new_v4().to_string();
-    let device_id = get_device_id(); // LOW-001: Now using actual device ID
+    let device_id = get_device_id();
 
     db.insert_catalog_entry(
         &file_id,

@@ -1,7 +1,7 @@
 //! Transfer orchestration for coordinating backends and move mode.
 //!
 //! The orchestrator handles the complete file transfer lifecycle:
-//! 1. Encrypt file if requested (T612/T613)
+//! 1. Encrypt file if requested
 //! 2. Select backend (SMB preferred, HTTP fallback)
 //! 3. Copy with checksum verification
 //! 4. Delete source if move mode and verification passed
@@ -108,7 +108,7 @@ pub struct TransferOrchestrator {
     device_id: String,
     /// Passphrase for encryption (if encryption is enabled)
     passphrase: Option<String>,
-    /// Obfuscate filenames with hash-based names (T621/T622)
+    /// Obfuscate filenames with hash-based names
     obfuscate_filenames: bool,
     /// Hash algorithm to use for verification
     hash_algorithm: HashAlgorithm,
@@ -118,12 +118,11 @@ pub struct TransferOrchestrator {
 
 /// Generate an obfuscated filename based on SHA-256 hash of the original path
 ///
-/// T622: Uses first 32 characters of the hex-encoded SHA-256 hash as the filename.
+/// Uses first 32 characters of the hex-encoded SHA-256 hash as the filename.
 /// Preserves the file extension if present.
 ///
-/// MEDIUM-002: Increased from 64-bit (8 bytes) to 128-bit (16 bytes) for better
-/// collision resistance. With 128 bits, collision probability becomes significant
-/// only at 2^64 files (birthday attack), which is far beyond practical use.
+/// 128 bits (16 bytes) of hash: collision probability only becomes significant
+/// at 2^64 files (birthday attack), far beyond practical use.
 ///
 /// Example: "vacation_photo.jpg" -> "a3b8c9d1e2f3a4b5c6d7e8f9a0b1c2d3.jpg"
 fn generate_obfuscated_filename(original_path: &Path) -> String {
@@ -262,7 +261,7 @@ impl TransferOrchestrator {
             ));
         }
 
-        // T621/T622: Apply filename obfuscation if enabled
+        // Apply filename obfuscation if enabled
         let dest = if self.obfuscate_filenames {
             let obfuscated_name = generate_obfuscated_filename(source);
             let obfuscated_dest = dest.with_file_name(&obfuscated_name);
@@ -277,7 +276,7 @@ impl TransferOrchestrator {
         };
         let dest = dest.as_path();
 
-        // T612/T613: Handle encryption before transfer
+        // Handle encryption before transfer
         let (transfer_source, transfer_dest, transfer_checksum, encrypted_temp, encrypted_partial_hash) =
             if is_encrypted && self.passphrase.is_some() {
                 let passphrase = self.passphrase.as_ref().unwrap();
@@ -290,7 +289,7 @@ impl TransferOrchestrator {
                 );
                 let encrypted_path = temp_dir.join(&encrypted_filename);
 
-                // Encrypt the file (T612/T613)
+                // Encrypt the file
                 tracing::info!(
                     source = %source.display(),
                     encrypted = %encrypted_path.display(),
@@ -326,7 +325,7 @@ impl TransferOrchestrator {
                     Ok(Ok(())) => {}
                 }
 
-                // T614: Compute checksum of encrypted file (both full and partial) in single pass
+                // Compute checksum of encrypted file (both full and partial) in single pass
                 // This avoids reading the encrypted file twice
                 let encrypted_path_clone = encrypted_path.clone();
                 let encrypted_path_for_cleanup = encrypted_path.clone();
@@ -757,10 +756,10 @@ mod tests {
         let path = PathBuf::from("/Users/test/vacation_photo.jpg");
         let obfuscated = generate_obfuscated_filename(&path);
 
-        // Should have 16 hex chars + extension
+        // Should have 32 hex chars (128 bits) + extension
         assert!(obfuscated.ends_with(".jpg"));
         let name_part = obfuscated.trim_end_matches(".jpg");
-        assert_eq!(name_part.len(), 16);
+        assert_eq!(name_part.len(), 32);
         assert!(name_part.chars().all(|c| c.is_ascii_hexdigit()));
     }
 
@@ -770,8 +769,8 @@ mod tests {
         let path = PathBuf::from("/Users/test/README");
         let obfuscated = generate_obfuscated_filename(&path);
 
-        // Should just be 16 hex chars
-        assert_eq!(obfuscated.len(), 16);
+        // Should just be 32 hex chars
+        assert_eq!(obfuscated.len(), 32);
         assert!(obfuscated.chars().all(|c| c.is_ascii_hexdigit()));
     }
 

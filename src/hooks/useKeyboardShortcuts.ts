@@ -1,26 +1,6 @@
 import { useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 
-interface ShortcutConfig {
-  key: string;
-  metaKey?: boolean;
-  ctrlKey?: boolean;
-  shiftKey?: boolean;
-  altKey?: boolean;
-  action: () => void;
-  description: string;
-}
-
-export const SHORTCUTS: Omit<ShortcutConfig, 'action'>[] = [
-  { key: '1', metaKey: true, description: 'Go to Queue' },
-  { key: '2', metaKey: true, description: 'Go to Catalog' },
-  { key: '3', metaKey: true, description: 'Go to Settings' },
-  { key: '4', metaKey: true, description: 'Go to Logs' },
-  { key: 'f', metaKey: true, description: 'Focus search' },
-  { key: ',', metaKey: true, description: 'Open Settings' },
-  { key: 'Escape', description: 'Close dialog / Cancel' },
-];
-
 export function useKeyboardShortcuts() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -93,20 +73,4 @@ export function useKeyboardShortcuts() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
-}
-
-export function getShortcutKey(shortcut: Omit<ShortcutConfig, 'action'>): string {
-  const parts: string[] = [];
-  if (shortcut.metaKey) parts.push('⌘');
-  if (shortcut.ctrlKey) parts.push('⌃');
-  if (shortcut.altKey) parts.push('⌥');
-  if (shortcut.shiftKey) parts.push('⇧');
-
-  // Format special keys
-  const keyDisplay = shortcut.key === 'Escape' ? 'Esc' :
-                     shortcut.key === ',' ? ',' :
-                     shortcut.key.toUpperCase();
-  parts.push(keyDisplay);
-
-  return parts.join('');
 }

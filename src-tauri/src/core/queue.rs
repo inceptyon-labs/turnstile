@@ -254,7 +254,7 @@ pub struct Job {
     pub backend_pref: BackendPreference,
     pub dest_template: String,
     pub encrypt: bool,
-    /// Obfuscate filenames with hash-based names (T621/T622)
+    /// Obfuscate filenames with hash-based names
     pub obfuscate_filenames: bool,
     pub items: Vec<JobItem>,
     /// Current backend being used (may differ from preference after fallback)
@@ -275,7 +275,7 @@ impl Job {
     ) -> Self {
         Self {
             job_id,
-            created_at: chrono::Utc::now().timestamp(),
+            created_at: time::OffsetDateTime::now_utc().unix_timestamp(),
             started_at: None,
             completed_at: None,
             state: JobState::Queued,
@@ -307,10 +307,10 @@ impl Job {
         // Update timestamps
         match new_state {
             JobState::Active if self.started_at.is_none() => {
-                self.started_at = Some(chrono::Utc::now().timestamp());
+                self.started_at = Some(time::OffsetDateTime::now_utc().unix_timestamp());
             }
             JobState::Complete | JobState::Failed | JobState::Canceled => {
-                self.completed_at = Some(chrono::Utc::now().timestamp());
+                self.completed_at = Some(time::OffsetDateTime::now_utc().unix_timestamp());
             }
             _ => {}
         }
@@ -376,7 +376,7 @@ pub struct CreateJobRequest {
     pub mode: TransferMode,
     pub backend_pref: BackendPreference,
     pub encrypt: bool,
-    /// Obfuscate filenames with hash-based names (T621/T622)
+    /// Obfuscate filenames with hash-based names
     pub obfuscate_filenames: bool,
 }
 

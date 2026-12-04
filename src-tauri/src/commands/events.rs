@@ -1,4 +1,4 @@
-//! T801/T802: Event logging commands for log viewer UI.
+//! Event logging commands for log viewer UI.
 
 use crate::db::queries::EventEntry;
 use crate::AppState;

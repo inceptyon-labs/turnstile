@@ -90,7 +90,7 @@ fn encrypt_to_file(source: &Path, dest: &Path, passphrase: &str) -> Result<(), C
 
     // Create encryptor
     let encryptor =
-        age::Encryptor::with_user_passphrase(age::secrecy::Secret::new(passphrase.to_string()));
+        age::Encryptor::with_user_passphrase(age::secrecy::SecretString::from(passphrase.to_owned()));
 
     // Wrap output with Age encryption
     let mut writer = encryptor
@@ -157,19 +157,19 @@ fn decrypt_to_file(source: &Path, dest: &Path, passphrase: &str) -> Result<(), C
     let buffered_input = BufReader::with_capacity(CRYPTO_BUFFER_SIZE, input);
 
     // Create decryptor from the input stream
-    let decryptor = match age::Decryptor::new(buffered_input) {
-        Ok(age::Decryptor::Passphrase(d)) => d,
-        Ok(_) => {
-            return Err(CryptoError::Decryption(
-                "Not passphrase-encrypted".to_string(),
-            ))
-        }
-        Err(e) => return Err(CryptoError::Decryption(e.to_string())),
-    };
+    let decryptor = age::Decryptor::new(buffered_input)
+        .map_err(|e| CryptoError::Decryption(e.to_string()))?;
+    if !decryptor.is_scrypt() {
+        return Err(CryptoError::Decryption(
+            "Not passphrase-encrypted".to_string(),
+        ));
+    }
 
     // Decrypt with passphrase
+    let identity =
+        age::scrypt::Identity::new(age::secrecy::SecretString::from(passphrase.to_owned()));
     let mut reader = decryptor
-        .decrypt(&age::secrecy::Secret::new(passphrase.to_string()), None)
+        .decrypt(std::iter::once(&identity as &dyn age::Identity))
         .map_err(|_| CryptoError::InvalidPassphrase)?;
 
     // Create output file with buffered writer

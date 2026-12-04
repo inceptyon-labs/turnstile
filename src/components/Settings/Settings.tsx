@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { getLogs, clearLogs, subscribeLogs, formatLogEntry, LogEntry } from '../../utils/logger';
 import './Settings.css';
 
-// T803: App version info
+// App version info
 interface AppVersion {
   name: string;
   version: string;
@@ -53,21 +53,21 @@ function Settings() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const logsEndRef = useRef<HTMLDivElement>(null);
 
-  // T644: Passphrase management state
+  // Passphrase management state
   const [passphraseLabels, setPassphraseLabels] = useState<string[]>([]);
   const [showAddPassphrase, setShowAddPassphrase] = useState(false);
   const [newPassphraseLabel, setNewPassphraseLabel] = useState('');
   const [newPassphraseValue, setNewPassphraseValue] = useState('');
   const [passphraseActionInProgress, setPassphraseActionInProgress] = useState<string | null>(null);
 
-  // T803: About dialog state
+  // About dialog state
   const [showAbout, setShowAbout] = useState(false);
   const [appVersion, setAppVersion] = useState<AppVersion | null>(null);
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [healthCheck, setHealthCheck] = useState<HealthCheck | null>(null);
   const [loadingAbout, setLoadingAbout] = useState(false);
 
-  // T703: App mode change state
+  // App mode change state
   const [changingAppMode, setChangingAppMode] = useState(false);
 
   // Load passphrase labels from localStorage
@@ -156,7 +156,7 @@ function Settings() {
     setLogs([]);
   };
 
-  // T803: Load app version and system info
+  // Load app version and system info
   const loadAboutInfo = async () => {
     try {
       setLoadingAbout(true);
@@ -175,13 +175,13 @@ function Settings() {
     }
   };
 
-  // T803: Open About dialog
+  // Open About dialog
   const handleOpenAbout = () => {
     setShowAbout(true);
     loadAboutInfo();
   };
 
-  // T804: Export settings to file
+  // Export settings to file
   const handleExportSettings = async () => {
     try {
       const json = await invoke<string>('export_settings');
@@ -202,7 +202,7 @@ function Settings() {
     }
   };
 
-  // T804: Import settings from file
+  // Import settings from file
   const handleImportSettings = async () => {
     try {
       // Create file input and trigger click
@@ -229,7 +229,7 @@ function Settings() {
     }
   };
 
-  // T644: Add new passphrase to Keychain
+  // Add new passphrase to Keychain
   const handleAddPassphrase = async () => {
     if (!newPassphraseLabel.trim() || !newPassphraseValue.trim()) return;
 
@@ -257,7 +257,7 @@ function Settings() {
     }
   };
 
-  // T644: Delete passphrase from Keychain
+  // Delete passphrase from Keychain
   const handleDeletePassphrase = async (label: string) => {
     try {
       setPassphraseActionInProgress(label);
@@ -276,7 +276,7 @@ function Settings() {
     }
   };
 
-  // T703: Handle app mode change (dock vs menu_bar)
+  // Handle app mode change (dock vs menu_bar)
   const handleAppModeChange = async (newMode: string) => {
     if (!settings) return;
     if (newMode === settings.app_mode) return;
@@ -351,7 +351,7 @@ function Settings() {
       {error && <div className="settings-message settings-error-message">{error}</div>}
       {successMessage && <div className="settings-message settings-success-message">{successMessage}</div>}
 
-      {/* T703: App Mode */}
+      {/* App Mode */}
       <div className="settings-section">
         <h3>Appearance</h3>
         <div className="setting-row">
@@ -533,7 +533,7 @@ function Settings() {
           </label>
         </div>
 
-        {/* T644: Saved Passphrases Management */}
+        {/* Saved Passphrases Management */}
         <div className="passphrase-section">
           <div className="passphrase-header">
             <span>Saved Passphrases</span>
@@ -656,7 +656,7 @@ function Settings() {
         </p>
       </div>
 
-      {/* T804: Settings Export/Import */}
+      {/* Settings Export/Import */}
       <div className="settings-section">
         <h3>Backup & Restore</h3>
         <div className="export-import-actions">
@@ -672,7 +672,7 @@ function Settings() {
         </p>
       </div>
 
-      {/* T803: About Section */}
+      {/* About Section */}
       <div className="settings-section about-section">
         <h3>About</h3>
         <button className="btn btn-secondary" onClick={handleOpenAbout}>
@@ -680,7 +680,7 @@ function Settings() {
         </button>
       </div>
 
-      {/* T803: About Dialog */}
+      {/* About Dialog */}
       {showAbout && (
         <div className="dialog-overlay" onClick={() => setShowAbout(false)}>
           <div className="dialog about-dialog" onClick={(e) => e.stopPropagation()}>

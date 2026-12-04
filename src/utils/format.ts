@@ -10,22 +10,3 @@ export function formatBytes(bytes: number): string {
   const safeIndex = Math.min(i, sizes.length - 1);
   return `${parseFloat((bytes / Math.pow(k, safeIndex)).toFixed(1))} ${sizes[safeIndex]}`;
 }
-
-/**
- * Format timestamp as localized date string
- */
-export function formatDate(timestamp: number): string {
-  return new Date(timestamp * 1000).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-/**
- * Extract filename from a path
- */
-export function getFilename(path: string): string {
-  const parts = path.split('/');
-  return parts[parts.length - 1] || path;
-}

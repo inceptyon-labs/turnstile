@@ -17,12 +17,6 @@ export default [
           jsx: true,
         },
       },
-      globals: {
-        document: 'readonly',
-        window: 'readonly',
-        console: 'readonly',
-        HTMLElement: 'readonly',
-      },
     },
     plugins: {
       '@typescript-eslint': tseslint,
@@ -33,6 +27,8 @@ export default [
       ...tseslint.configs.recommended.rules,
       ...react.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
+      // TypeScript already checks undefined identifiers; ESLint's rule doesn't know DOM types
+      'no-undef': 'off',
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],

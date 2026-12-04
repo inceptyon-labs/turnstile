@@ -637,7 +637,7 @@ function Queue() {
                 <span className="sr-only" id="encrypt-desc">Enable Age encryption for uploaded files</span>
               </div>
 
-              {/* T642: Passphrase input shown when encryption is enabled */}
+              {/* Passphrase input shown when encryption is enabled */}
               {jobSettings.encrypt && (
                 <div className="encryption-options" role="group" aria-label="Encryption options">
                   <div className="form-group">

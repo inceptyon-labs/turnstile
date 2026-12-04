@@ -29,7 +29,7 @@ interface RestoreRequest {
   passphrase?: string;
 }
 
-// T524: Restore progress tracking
+// Restore progress tracking
 interface RestoreProgress {
   job_id: string;
   total_files: number;
@@ -88,7 +88,7 @@ function Catalog() {
   const [restoreToOriginal, setRestoreToOriginal] = useState(true);
   const [restorePassphrase, setRestorePassphrase] = useState('');
 
-  // T524: Restore progress state
+  // Restore progress state
   const [restoreProgress, setRestoreProgress] = useState<RestoreProgress | null>(null);
 
   // Clear catalog confirmation state
@@ -242,7 +242,7 @@ function Catalog() {
     }
   };
 
-  // T524: Subscribe to restore progress events
+  // Subscribe to restore progress events
   useEffect(() => {
     let isMounted = true;
     let unlistenFn: (() => void) | null = null;
@@ -467,7 +467,7 @@ function Catalog() {
 
       {error && <div className="catalog-error">{error}</div>}
 
-      {/* T524: Restore progress banner */}
+      {/* Restore progress banner */}
       {restoreProgress && (
         <div className={`restore-progress-banner ${restoreProgress.status}`}>
           <div className="restore-progress-info">

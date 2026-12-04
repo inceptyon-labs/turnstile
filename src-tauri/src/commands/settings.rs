@@ -17,7 +17,7 @@ pub struct AppSettings {
     /// Full destination hash verification for Move operations (slower but safest)
     /// When false (default), uses fast partial verification (head + tail + size)
     pub verify_moves_fully: bool,
-    /// T703/T704: App mode - "dock" or "menu_bar"
+    /// App mode - "dock" or "menu_bar"
     pub app_mode: String,
 }
 
@@ -137,7 +137,7 @@ pub async fn update_settings(
 ) -> Result<(), String> {
     tracing::info!("Updating settings");
 
-    // MEDIUM-001: Log security warning if HTTP (non-HTTPS) endpoint is configured
+    // Log security warning if HTTP (non-HTTPS) endpoint is configured
     if !settings.http_endpoint.is_empty() && settings.http_endpoint.starts_with("http://") {
         tracing::warn!(
             "SECURITY WARNING: HTTP endpoint configured without TLS. \
@@ -201,7 +201,7 @@ pub async fn update_settings(
     Ok(())
 }
 
-/// T804: Export settings as JSON string
+/// Export settings as JSON string
 #[tauri::command]
 pub async fn export_settings(state: State<'_, AppState>) -> Result<String, String> {
     let settings = get_settings(state).await?;
@@ -216,14 +216,14 @@ pub async fn export_settings(state: State<'_, AppState>) -> Result<String, Strin
     let export = ExportedSettings {
         version: 1,
         settings,
-        exported_at: chrono::Utc::now().timestamp(),
+        exported_at: time::OffsetDateTime::now_utc().unix_timestamp(),
     };
 
     serde_json::to_string_pretty(&export).map_err(|e| format!("Failed to serialize settings: {}", e))
 }
 
 /// Validate settings values before applying them
-/// LOW-004: Prevents malformed settings from causing runtime errors
+/// Prevents malformed settings from causing runtime errors
 fn validate_settings(settings: &AppSettings) -> Result<(), String> {
     // Validate SMB mount path is not empty and looks like a path
     if settings.smb_mount_path.is_empty() {
@@ -275,7 +275,7 @@ fn validate_settings(settings: &AppSettings) -> Result<(), String> {
     Ok(())
 }
 
-/// T804: Import settings from JSON string
+/// Import settings from JSON string
 #[tauri::command]
 pub async fn import_settings(
     state: State<'_, AppState>,
@@ -297,14 +297,14 @@ pub async fn import_settings(
         return Err(format!("Unsupported settings version: {}", imported.version));
     }
 
-    // LOW-004: Validate settings values before applying
+    // Validate settings values before applying
     validate_settings(&imported.settings)?;
 
     // Apply the settings
     update_settings(state, imported.settings).await
 }
 
-/// T703: Set app mode (dock or menu_bar)
+/// Set app mode (dock or menu_bar)
 /// This immediately applies the mode change and persists the preference
 #[tauri::command]
 pub async fn set_app_mode(
@@ -330,7 +330,7 @@ pub async fn set_app_mode(
     Ok(())
 }
 
-/// T703: Get current app mode
+/// Get current app mode
 #[tauri::command]
 pub async fn get_app_mode(state: State<'_, AppState>) -> Result<String, String> {
     state.db

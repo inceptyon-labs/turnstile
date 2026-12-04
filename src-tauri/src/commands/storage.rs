@@ -64,7 +64,7 @@ pub struct StorageStatus {
 /// Check the current storage connection status
 #[tauri::command]
 pub async fn get_storage_status(state: State<'_, AppState>) -> Result<StorageStatus, String> {
-    // MEDIUM-005: Rate limit storage operations
+    // Rate limit storage operations
     state.rate_limit.check_storage()?;
 
     let smb_mount_path = state
@@ -106,7 +106,7 @@ pub async fn get_storage_status(state: State<'_, AppState>) -> Result<StorageSta
 /// Open Finder's "Connect to Server" dialog to mount the SMB share
 #[tauri::command]
 pub async fn mount_smb_share(state: State<'_, AppState>) -> Result<(), String> {
-    // MEDIUM-005: Rate limit storage operations
+    // Rate limit storage operations
     state.rate_limit.check_storage()?;
 
     let smb_server_url = state
@@ -119,7 +119,7 @@ pub async fn mount_smb_share(state: State<'_, AppState>) -> Result<(), String> {
         return Err("SMB server URL not configured. Please set it in Settings.".to_string());
     }
 
-    // HIGH-002: Validate SMB URL before executing open command
+    // Validate SMB URL before executing open command
     validate_smb_url(&smb_server_url)
         .map_err(|e| format!("Invalid SMB URL: {}. Please check your settings.", e))?;
 
@@ -160,7 +160,7 @@ pub async fn mount_smb_share(state: State<'_, AppState>) -> Result<(), String> {
 /// Unmount the SMB share
 #[tauri::command]
 pub async fn unmount_smb_share(state: State<'_, AppState>) -> Result<(), String> {
-    // MEDIUM-005: Rate limit storage operations
+    // Rate limit storage operations
     state.rate_limit.check_storage()?;
 
     let smb_mount_path = state
@@ -253,7 +253,7 @@ pub async fn list_remote_directory(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<DirectoryListing, String> {
-    // MEDIUM-005: Rate limit storage operations
+    // Rate limit storage operations
     state.rate_limit.check_storage()?;
 
     let smb_mount_path = state
@@ -267,7 +267,7 @@ pub async fn list_remote_directory(
         return Err("Storage not connected. Please mount the SMB share first.".to_string());
     }
 
-    // HIGH-003: Use secure path normalization to prevent traversal attacks
+    // Use secure path normalization to prevent traversal attacks
     let rel_path = path.trim_start_matches('/');
     let full_path = if rel_path.is_empty() {
         std::path::PathBuf::from(&smb_mount_path)
@@ -382,7 +382,7 @@ pub async fn create_remote_directory(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<DirectoryEntry, String> {
-    // MEDIUM-005: Rate limit storage operations
+    // Rate limit storage operations
     state.rate_limit.check_storage()?;
 
     let smb_mount_path = state
@@ -396,7 +396,7 @@ pub async fn create_remote_directory(
         return Err("Storage not connected. Please mount the SMB share first.".to_string());
     }
 
-    // HIGH-004: Use secure path normalization to prevent traversal attacks
+    // Use secure path normalization to prevent traversal attacks
     let rel_path = path.trim_start_matches('/');
     if rel_path.is_empty() {
         return Err("Cannot create root directory".to_string());

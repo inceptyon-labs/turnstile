@@ -86,7 +86,7 @@ pub async fn restore_files(
     // Check if SMB is available
     let smb_available = std::path::Path::new(&smb_mount_path).exists();
 
-    // For now, only SMB restore is supported (T512 - HTTP Range not yet implemented)
+    // For now, only SMB restore is supported (HTTP Range downloads are not implemented yet)
     if !smb_available {
         return Err("SMB mount not available. HTTP restore not yet supported.".to_string());
     }
@@ -147,7 +147,7 @@ pub async fn get_catalog_entries_by_dest_paths(
     Ok(results.into_iter().map(CatalogEntry::from).collect())
 }
 
-/// T503: List all catalog files for tree view browser
+/// List all catalog files for tree view browser
 #[tauri::command]
 pub async fn list_catalog_files(
     state: State<'_, AppState>,
