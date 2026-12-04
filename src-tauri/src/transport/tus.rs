@@ -28,6 +28,7 @@ pub struct UploadState {
 #[derive(Debug, Clone)]
 pub struct UploadMetadata {
     pub filename: String,
+    /// Destination relative to the share root (the server joins it to its own root)
     pub dest_path: String,
     pub device_id: String,
     pub is_encrypted: bool,

@@ -1,119 +1,41 @@
-# Turnstile Server (tusd)
+# Turnstile server (tusd)
 
-HTTP tus protocol server for Turnstile file offloading.
+The HTTP fallback for Turnstile: [tusd](https://github.com/tus/tusd) v2 with two hooks, built by the `docker-compose.yml` at the repo root. Setup is in the main README under "Part two: tusd server".
 
-## Requirements
+## How an upload lands
 
-- Docker and Docker Compose
-- Unraid with Docker support (or any Linux server)
-- Shared storage directory for uploads
+1. The app sends a tus upload whose `destPath` metadata is the destination relative to the share root (the same path it would write under `/Volumes/Turnstile` over SMB).
+2. `hooks/pre-create` rejects the upload with a 400 unless `destPath` is relative, has no `..` segment, and doesn't point into the staging folder.
+3. tusd stores the data in `<share>/.tusd-uploads/<id>`. An interrupted upload resumes from its last offset.
+4. When the upload finishes, `hooks/post-finish` moves it to `<share>/<destPath>` (a rename, since both are in the share) and deletes the `.info` file.
 
-## Installation on Unraid
+tusd reads each hook's stdout as a JSON response, so the hooks print `{}` (or a rejection) to stdout and log to stderr. They need `bash` and `jq`, which the base image ships.
 
-### 1. Create the storage directory
+## Settings
 
-```bash
-mkdir -p /mnt/user/Turnstile/uploads
-```
+| Variable (in `.env`) | Default | Purpose |
+|---|---|---|
+| `TURNSTILE_BIND` | `0.0.0.0` | Address to publish on. Set the box's LAN address: tusd has no login |
+| `TURNSTILE_PORT` | `1080` | Host port; the app's HTTP endpoint is `http://<box>:<port>/files` |
+| `TURNSTILE_SHARE` | `/mnt/user/Turnstile` | The share the Mac mounts over SMB |
+| `TUSD_UID` / `TUSD_GID` | `99` / `100` | Owner of the files tusd writes |
 
-### 2. Copy server files
-
-Copy this `server/` directory to your Unraid server:
-
-```bash
-scp -r server/ root@unraid:/mnt/user/appdata/turnstile-tusd/
-```
-
-### 3. Start the server
-
-```bash
-cd /mnt/user/appdata/turnstile-tusd
-docker-compose up -d
-```
-
-### 4. Verify it's running
-
-```bash
-curl http://localhost:1080/files/
-```
-
-Should return tus protocol info.
-
-## Configuration
-
-### Port
-
-Default: `1080`
-
-Change in `docker-compose.yml`:
-```yaml
-ports:
-  - "YOUR_PORT:1080"
-```
-
-### Storage Path
-
-Default: `/mnt/user/Turnstile/uploads`
-
-Change in `docker-compose.yml`:
-```yaml
-volumes:
-  - /your/path:/data/uploads
-```
-
-Also update `hooks/pre-create` `ALLOWED_BASE` if changing the path.
-
-### Max File Size
-
-Default: 50GB (53687091200 bytes)
-
-Change in `docker-compose.yml` both in `environment` and `command`.
-
-## Hooks
-
-The server uses hooks to validate and process uploads:
-
-- **pre-create**: Validates metadata and path safety
-- **post-finish**: Moves completed upload to final destination
-
-## LAN-Only Access
-
-By default, the server only binds to port 1080. To restrict to a specific interface:
-
-```yaml
-ports:
-  - "192.168.1.100:1080:1080"
-```
-
-Replace with your Unraid LAN IP.
+The maximum upload size is 50GB (`-max-size` in `docker-compose.yml`).
 
 ## Troubleshooting
 
-### Check logs
-
 ```bash
-docker logs turnstile-tusd
+docker logs turnstile          # hook output: "turnstile post-finish: <id> -> <destPath>"
+docker compose ps              # health
 ```
 
-### Health check
+Test an upload from the Mac (`destPath` is base64 of `test/hello.txt`):
 
 ```bash
-docker-compose ps
-```
-
-### Test upload
-
-```bash
-# Create a test upload
-curl -X POST http://unraid:1080/files/ \
+curl -i -X POST http://<box>:1080/files/ \
   -H "Tus-Resumable: 1.0.0" \
-  -H "Upload-Length: 100" \
-  -H "Upload-Metadata: filename dGVzdC50eHQ=,destPath L21udC91c2VyL1R1cm5zdGlsZS90ZXN0LnR4dA=="
+  -H "Upload-Length: 5" \
+  -H "Upload-Metadata: filename aGVsbG8udHh0,destPath dGVzdC9oZWxsby50eHQ="
 ```
 
-## Security Notes
-
-- The server should only be accessible on your LAN
-- Path traversal attacks are blocked by the pre-create hook
-- All uploads are validated before acceptance
-- Consider firewall rules to restrict access to trusted clients only
+The response's `Location` header is the upload URL; a `PATCH` with the 5 bytes finishes it and the file appears at `<share>/test/hello.txt`.

@@ -127,39 +127,19 @@ Mount on your Mac:
 
 When SMB fails, Turnstile falls back to HTTP. tusd implements the tus protocol, so uploads survive network interruptions: if your Wi-Fi drops 8GB into a 10GB upload, tusd keeps the offset and Turnstile resumes from that byte.
 
-Pick one way to run it.
+The repo's `docker-compose.yml` builds tusd with Turnstile's hooks (`server/`). The hooks are required: uploads stage in a hidden `.tusd-uploads` folder in the share, and the `post-finish` hook moves each finished file to its destination. Plain tusd leaves uploads there under random IDs.
 
-#### Option A: Docker CLI
-
-```bash
-docker run -d \
-  --name tusd \
-  --restart unless-stopped \
-  -p 1080:8080 \
-  -v /mnt/user/Turnstile:/data \
-  tusproject/tusd:latest \
-  -upload-dir=/data \
-  -behind-proxy
-```
-
-#### Option B: Unraid Docker UI
-
-1. Go to Docker → **Add Container**
-2. Configure:
-   - **Name**: `tusd`
-   - **Repository**: `tusproject/tusd:latest`
-   - **Port**: `1080` → `8080` (tusd v2 listens on 8080)
-   - **Path**: `/mnt/user/Turnstile` → `/data`
-   - **Post Arguments**: `-upload-dir=/data -behind-proxy`
-3. Click **Apply**
-
-#### Option C: Docker Compose
-
-`server/docker-compose.yml` runs tusd as `turnstile-tusd` with the path-validation hooks in `server/hooks/`. Copy `server/` to the Unraid box and start it (details in [server/README.md](server/README.md)):
+On the Unraid box, from a checkout of this repo:
 
 ```bash
-cd server && docker-compose up -d
+cat > .env <<'ENV'
+TURNSTILE_BIND=192.168.1.10   # the box's LAN address; tusd has no login
+TURNSTILE_PORT=1080
+ENV
+docker compose up -d --build
 ```
+
+The container runs as `nobody:users` (99:100) with a group-writable umask, so files it writes stay editable over SMB. `TURNSTILE_SHARE` (default `/mnt/user/Turnstile`), `TUSD_UID` and `TUSD_GID` change the share and the owner. See [server/README.md](server/README.md) for the hooks.
 
 ### Verify both services
 
@@ -281,7 +261,7 @@ The UI shows the plain term next to the themed one.
 
 ### "HTTP upload keeps failing"
 - Verify tusd is running: `curl http://unraid.local:1080/files/`
-- Check Unraid Docker logs: `docker logs tusd`
+- Check the container logs: `docker logs turnstile`
 - Ensure `/mnt/user/Turnstile` has write permissions
 
 ### "Passphrase wrong, can't decrypt"

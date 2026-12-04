@@ -115,6 +115,11 @@ impl BackendSelector {
         self.smb_copier.as_ref()
     }
 
+    /// SMB mount root; destinations sent over HTTP are relative to it
+    pub fn smb_mount_path(&self) -> &str {
+        &self.config.smb_mount_path
+    }
+
     /// Get the tus client
     pub fn tus(&self) -> &TusClient {
         &self.tus_client

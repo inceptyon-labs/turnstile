@@ -689,9 +689,20 @@ impl TransferOrchestrator {
             .map(|f| f.to_string_lossy().to_string())
             .unwrap_or_else(|| "unknown".to_string());
 
+        // The server only knows its own path to the share, so send the destination
+        // relative to the share root (the SMB mount path on this Mac)
+        let mount_root = self.selector.smb_mount_path();
+        let relative_dest = dest.strip_prefix(mount_root).map_err(|_| {
+            OrchestratorError::Transport(TransportError::Http(format!(
+                "Destination {} is outside the share root {}",
+                dest.display(),
+                mount_root
+            )))
+        })?;
+
         let metadata = UploadMetadata {
             filename,
-            dest_path: dest.display().to_string(),
+            dest_path: relative_dest.to_string_lossy().into_owned(),
             device_id: self.device_id.clone(),
             is_encrypted,
         };

@@ -1,0 +1,35 @@
+# tusd, the HTTP fallback Turnstile uses when the SMB share is unreachable.
+# Runs on the Unraid box. Uploads stage in <share>/.tusd-uploads and the
+# post-finish hook moves each one to its destination in the same share.
+services:
+  turnstile:
+    build: ./server
+    container_name: turnstile
+    restart: unless-stopped
+    # nobody:users like the rest of Unraid; UMASK 0002 keeps files group-writable
+    # so the SMB user (in group users) can still move and delete them
+    user: "${TUSD_UID:-99}:${TUSD_GID:-100}"
+    environment:
+      UMASK: "0002"
+      TURNSTILE_ROOT: /srv/turnstile
+    ports:
+      # tusd has no login: set TURNSTILE_BIND to the box's LAN address
+      - "${TURNSTILE_BIND:-0.0.0.0}:${TURNSTILE_PORT:-1080}:8080"
+    volumes:
+      # The share the Mac mounts over SMB
+      - ${TURNSTILE_SHARE:-/mnt/user/Turnstile}:/srv/turnstile
+    command:
+      - -upload-dir=/srv/turnstile/.tusd-uploads
+      - -base-path=/files/
+      - -hooks-dir=/srv/tusd-hooks
+      - -hooks-enabled-events=pre-create,post-finish
+      - -max-size=53687091200
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    labels:
+      net.unraid.docker.webui: "http://[IP]:[PORT:8080]/"
+      net.unraid.docker.icon: "https://raw.githubusercontent.com/inceptyon-labs/turnstile/main/unraid-icon.png"
+      folder.view3: "Cloud"

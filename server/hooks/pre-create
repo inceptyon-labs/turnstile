@@ -1,51 +1,21 @@
-#!/bin/bash
-# Pre-create hook for tusd
-# Validates metadata and ensures path safety before accepting upload.
-#
-# tusd sends JSON to stdin with upload metadata.
-# Return 0 to accept, non-zero to reject.
+#!/usr/bin/env bash
+# tusd pre-create hook: accept an upload only when its destPath is a safe path
+# relative to the share root. tusd sends the hook request as JSON on stdin and
+# reads a JSON hook response from stdout (exit 0), so log to stderr only.
+set -euo pipefail
 
-set -e
+reject() {
+    echo "turnstile pre-create: rejected: $1" >&2
+    jq -nc --arg msg "$1" '{RejectUpload: true, HTTPResponse: {StatusCode: 400, Body: $msg}}'
+    exit 0
+}
 
-# Read the hook data from stdin
-HOOK_DATA=$(cat)
+dest=$(jq -r '.Event.Upload.MetaData.destPath // empty')
 
-# Parse metadata
-METADATA=$(echo "$HOOK_DATA" | jq -r '.Upload.MetaData // empty')
-DEST_PATH=$(echo "$METADATA" | jq -r '.destPath // empty')
-DEVICE_ID=$(echo "$METADATA" | jq -r '.deviceId // empty')
-FILENAME=$(echo "$METADATA" | jq -r '.filename // empty')
+[ -n "$dest" ] || reject "missing destPath metadata"
+[[ "$dest" != /* ]] || reject "destPath must be relative to the share root"
+[[ "$dest" != *$'\n'* ]] || reject "destPath must be a single line"
+[[ "/$dest/" != */../* ]] || reject "destPath must not contain .."
+[[ "$dest" != .tusd-uploads && "$dest" != .tusd-uploads/* ]] || reject "destPath must not point into the upload staging folder"
 
-# Validate required fields
-if [ -z "$DEST_PATH" ]; then
-    echo "Missing destPath in metadata" >&2
-    exit 1
-fi
-
-if [ -z "$DEVICE_ID" ]; then
-    echo "Missing deviceId in metadata" >&2
-    exit 1
-fi
-
-if [ -z "$FILENAME" ]; then
-    echo "Missing filename in metadata" >&2
-    exit 1
-fi
-
-# Path safety: reject path traversal attempts
-if echo "$DEST_PATH" | grep -q '\.\.'; then
-    echo "Path traversal detected in destPath" >&2
-    exit 1
-fi
-
-# Path safety: must be within allowed base
-ALLOWED_BASE="/mnt/user/Turnstile"
-if [[ "$DEST_PATH" != "$ALLOWED_BASE"* ]]; then
-    echo "destPath must be within $ALLOWED_BASE" >&2
-    exit 1
-fi
-
-# Log acceptance
-echo "Accepting upload: $FILENAME -> $DEST_PATH (device: $DEVICE_ID)"
-
-exit 0
+echo '{}'

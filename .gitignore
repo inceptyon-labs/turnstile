@@ -72,3 +72,7 @@ specs/
 CLAUDE.md
 AGENTS.md
 .claude/
+
+# Per-host compose files on the Unraid box
+docker-compose.override.yml
+compose.override.yml

@@ -1,54 +1,32 @@
-#!/bin/bash
-# Post-finish hook for tusd
-# Moves completed upload to its final destination path.
-#
-# tusd sends JSON to stdin with upload info.
+#!/usr/bin/env bash
+# tusd post-finish hook: move a finished upload from the staging folder to
+# destPath under the share root. The staging folder is inside the share, so the
+# move is a rename. Logs go to stderr; tusd only logs a non-zero exit.
+set -euo pipefail
 
-set -e
+root="${TURNSTILE_ROOT:-/srv/turnstile}"
+request=$(cat)
+field() { jq -r "$1 // empty" <<<"$request"; }
 
-# Read the hook data from stdin
-HOOK_DATA=$(cat)
+id=$(field .Event.Upload.ID)
+upload=$(field .Event.Upload.Storage.Path)
+info=$(field .Event.Upload.Storage.InfoPath)
+dest=$(field .Event.Upload.MetaData.destPath)
 
-# Parse upload info
-UPLOAD_ID=$(echo "$HOOK_DATA" | jq -r '.Upload.ID // empty')
-UPLOAD_PATH=$(echo "$HOOK_DATA" | jq -r '.Upload.Storage.Path // empty')
-METADATA=$(echo "$HOOK_DATA" | jq -r '.Upload.MetaData // empty')
-DEST_PATH=$(echo "$METADATA" | jq -r '.destPath // empty')
-FILENAME=$(echo "$METADATA" | jq -r '.filename // empty')
-
-# Validate
-if [ -z "$UPLOAD_PATH" ] || [ ! -f "$UPLOAD_PATH" ]; then
-    echo "Upload file not found: $UPLOAD_PATH" >&2
+# pre-create validated destPath already; check again because this hook moves files
+if [ -z "$dest" ] || [[ "$dest" == /* ]] || [[ "/$dest/" == */../* ]]; then
+    echo "turnstile post-finish: $id: refusing destPath '$dest'" >&2
+    exit 1
+fi
+if [ ! -f "$upload" ]; then
+    echo "turnstile post-finish: $id: upload file not found: $upload" >&2
     exit 1
 fi
 
-if [ -z "$DEST_PATH" ]; then
-    echo "Missing destPath in metadata" >&2
-    exit 1
-fi
+target="$root/$dest"
+mkdir -p "$(dirname "$target")"
+mv -f "$upload" "$target"
+rm -f "$info"
 
-# Create destination directory
-DEST_DIR=$(dirname "$DEST_PATH")
-mkdir -p "$DEST_DIR"
-
-# Move upload to final destination
-# Use atomic rename if on same filesystem, otherwise copy+delete
-if mv "$UPLOAD_PATH" "$DEST_PATH" 2>/dev/null; then
-    echo "Moved upload to: $DEST_PATH"
-else
-    # Fall back to copy+delete for cross-filesystem
-    cp "$UPLOAD_PATH" "$DEST_PATH"
-    rm -f "$UPLOAD_PATH"
-    echo "Copied upload to: $DEST_PATH"
-fi
-
-# Clean up .info file left by tusd
-INFO_FILE="${UPLOAD_PATH}.info"
-if [ -f "$INFO_FILE" ]; then
-    rm -f "$INFO_FILE"
-fi
-
-# Log completion
-echo "Upload complete: $FILENAME -> $DEST_PATH (ID: $UPLOAD_ID)"
-
-exit 0
+echo "turnstile post-finish: $id -> $dest" >&2
+echo '{}'
