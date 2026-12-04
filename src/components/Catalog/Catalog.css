@@ -267,7 +267,6 @@
   background: var(--temporal-backward-glow);
   border: 1px solid var(--temporal-backward);
   border-radius: 2px;
-  border-left: 3px solid var(--temporal-backward);
   color: var(--text-primary);
   font-size: 13px;
   animation: toast-slide-in 0.3s ease-out;
@@ -354,10 +353,9 @@
   margin-bottom: 16px;
   background: rgba(139, 66, 68, 0.15);
   color: var(--status-error);
-  border: 1px solid rgba(139, 66, 68, 0.3);
+  border: 1px solid var(--status-error);
   border-radius: 2px;
   font-size: 13px;
-  border-left: 3px solid var(--status-error);
 }
 
 /* ============================================
@@ -374,7 +372,6 @@
   color: var(--text-primary);
   border: 1px solid var(--temporal-backward);
   border-radius: 2px;
-  border-left: 3px solid var(--temporal-backward);
 }
 
 .selection-count {
@@ -728,9 +725,9 @@
 
 .encryption-note {
   background: var(--bg-tertiary);
+  border: 1px solid var(--chrome-tertiary);
   border-radius: 2px;
   padding: 16px;
-  border-left: 2px solid var(--chrome-primary);
 }
 
 .encryption-note label {
@@ -818,42 +815,22 @@
 
 .restore-progress-banner {
   background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
+  border: 1px solid var(--temporal-backward);
   border-radius: 2px;
   padding: 16px;
   margin-bottom: 16px;
-  border-left: 3px solid var(--temporal-backward);
   position: relative;
-}
-
-/* Active restore - backward temporal indicator */
-.restore-progress-banner::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--temporal-backward);
-  box-shadow: 0 0 8px var(--temporal-backward);
+  box-shadow: 0 0 8px var(--temporal-backward-glow);
 }
 
 .restore-progress-banner.complete {
-  border-left-color: var(--status-success);
-}
-
-.restore-progress-banner.complete::before {
-  background: var(--status-success);
-  box-shadow: 0 0 8px var(--status-success);
+  border-color: var(--status-success);
+  box-shadow: none;
 }
 
 .restore-progress-banner.failed {
-  border-left-color: var(--status-error);
-}
-
-.restore-progress-banner.failed::before {
-  background: var(--status-error);
-  box-shadow: 0 0 8px var(--status-error);
+  border-color: var(--status-error);
+  box-shadow: none;
 }
 
 .restore-progress-info {

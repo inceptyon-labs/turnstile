@@ -1,172 +1,112 @@
-//! Integration tests for backend fallback logic.
+//! Integration tests for backend fallback logic, against the real `BackendSelector`.
 //!
-//! Tests that the system correctly falls back from SMB to HTTP:
-//! - SMB failure triggers HTTP fallback
-//! - Fallback is sticky for remainder of job
-//! - New jobs reset fallback state
+//! - SMB is used when its mount passes the health probe
+//! - An unavailable mount makes the copy fall back to HTTP
+//! - Fallback is sticky for the rest of the job, and a new job resets it
+//! - Turning SMB preference off selects HTTP
 
-#[test]
-fn test_smb_availability_check() {
-    // Simulate SMB mount availability check
-    let mount_path = "/tmp/nonexistent_mount";
+use std::fs;
+use tempfile::TempDir;
+use tokio_util::sync::CancellationToken;
+use turnstile_lib::core::hash::{hash_file, HashAlgorithm};
+use turnstile_lib::transport::selector::{BackendConfig, BackendSelector, CopyResult};
+use turnstile_lib::transport::{Backend, TransferHooks, TransportError};
 
-    // Check if path exists
-    let smb_available = std::path::Path::new(mount_path).exists();
-    assert!(!smb_available);
-
-    // In real system, this would trigger HTTP fallback
+fn selector(mount: &str, prefer_smb: bool) -> BackendSelector {
+    BackendSelector::new(BackendConfig {
+        smb_mount_path: mount.to_string(),
+        tus_endpoint: "http://localhost:1080/files/".to_string(),
+        prefer_smb,
+    })
 }
 
-#[test]
-fn test_fallback_state_machine() {
-    // Track fallback state
-    #[derive(Debug, Clone, Copy, PartialEq)]
-    enum BackendState {
-        SmbPrimary,
-        SmbFailed,
-        HttpFallback,
-    }
+/// Hooks with no progress or finalize callbacks
+type NoCallbacks = TransferHooks<fn(u64), fn(u64, u64)>;
 
-    let mut state = BackendState::SmbPrimary;
-
-    // Simulate SMB failure
-    let smb_result: Result<(), &str> = Err("Connection refused");
-
-    match smb_result {
-        Ok(_) => { /* stay in SmbPrimary */ }
-        Err(_) => {
-            state = BackendState::SmbFailed;
-            assert_eq!(state, BackendState::SmbFailed);
-            state = BackendState::HttpFallback;
-        }
-    }
-
-    assert_eq!(state, BackendState::HttpFallback);
-
-    // Simulate HTTP success - state remains HttpFallback
-    let http_result: Result<(), &str> = Ok(());
-    assert!(http_result.is_ok());
-    assert_eq!(state, BackendState::HttpFallback); // Sticky
+fn no_hooks() -> NoCallbacks {
+    TransferHooks { on_progress: None, on_finalize: None, cancel: None }
 }
 
-#[test]
-fn test_fallback_persists_during_job() {
-    // Simulate a job with multiple items
-    struct JobSimulator {
-        smb_failed: bool,
-    }
-
-    impl JobSimulator {
-        fn new() -> Self {
-            Self { smb_failed: false }
-        }
-
-        fn transfer_item(&mut self, item: usize) -> &'static str {
-            if !self.smb_failed {
-                // Try SMB first
-                if item == 2 {
-                    // Simulate SMB failure on item 2
-                    self.smb_failed = true;
-                    return "http"; // Fall back to HTTP
-                }
-                "smb"
-            } else {
-                // Already failed, use HTTP
-                "http"
-            }
-        }
-    }
-
-    let mut job = JobSimulator::new();
-    let backends: Vec<_> = (1..=5).map(|i| job.transfer_item(i)).collect();
-
-    // Items 1 uses SMB, items 2-5 use HTTP
-    assert_eq!(backends, vec!["smb", "http", "http", "http", "http"]);
+#[tokio::test]
+async fn test_available_mount_selects_smb() {
+    let mount = TempDir::new().unwrap();
+    let selector = selector(mount.path().to_str().unwrap(), true);
+    assert_eq!(selector.select().await, Backend::Smb);
 }
 
-#[test]
-fn test_new_job_resets_fallback() {
-    // Track fallback per job
-    struct Job {
-        id: String,
-        smb_failed: bool,
-    }
-
-    let mut job1 = Job {
-        id: "job-1".to_string(),
-        smb_failed: false,
-    };
-
-    // Job 1 fails SMB
-    job1.smb_failed = true;
-    assert!(job1.smb_failed);
-
-    // Job 2 starts fresh
-    let job2 = Job {
-        id: "job-2".to_string(),
-        smb_failed: false, // Fresh start
-    };
-
-    // Job 2 should try SMB first
-    assert_ne!(job1.id, job2.id);
-    assert!(!job2.smb_failed);
+#[tokio::test]
+async fn test_missing_mount_selects_http() {
+    let selector = selector("/nonexistent/turnstile-mount", true);
+    assert_eq!(selector.select().await, Backend::Http);
 }
 
-#[test]
-fn test_health_probe_failure() {
-    // Simulate health probe for SMB
-    fn smb_health_probe(mount_path: &str) -> Result<(), &'static str> {
-        // Try to create health check file
-        if !std::path::Path::new(mount_path).exists() {
-            return Err("Mount not available");
-        }
-
-        // Would actually try write/read/delete cycle
-        Ok(())
-    }
-
-    let result = smb_health_probe("/nonexistent");
-    assert!(result.is_err());
+#[tokio::test]
+async fn test_smb_not_preferred_selects_http() {
+    let mount = TempDir::new().unwrap();
+    let selector = selector(mount.path().to_str().unwrap(), false);
+    assert_eq!(selector.select().await, Backend::Http);
 }
 
-#[test]
-fn test_backend_preference_respected() {
-    #[derive(Debug, Clone, Copy)]
-    enum Preference {
-        Auto,
-        Smb,
-        Http,
-    }
+#[tokio::test]
+async fn test_copy_to_unavailable_mount_falls_back_and_sticks() {
+    let src = TempDir::new().unwrap();
+    let source = src.path().join("photo.jpg");
+    fs::write(&source, b"photo bytes").unwrap();
 
-    fn select_backend(pref: Preference, smb_available: bool) -> &'static str {
-        match pref {
-            Preference::Smb => {
-                if smb_available {
-                    "smb"
-                } else {
-                    panic!("SMB forced but not available")
-                }
-            }
-            Preference::Http => "http",
-            Preference::Auto => {
-                if smb_available {
-                    "smb"
-                } else {
-                    "http"
-                }
-            }
-        }
-    }
+    let selector = selector("/nonexistent/turnstile-mount", true);
+    let result = selector
+        .try_smb_copy(&source, "/nonexistent/turnstile-mount/photo.jpg", "unused", HashAlgorithm::Sha256, no_hooks())
+        .await
+        .unwrap();
 
-    // Auto with SMB available
-    assert_eq!(select_backend(Preference::Auto, true), "smb");
+    assert!(matches!(result, CopyResult::NeedsFallback));
+    assert!(selector.is_smb_failed());
+}
 
-    // Auto without SMB
-    assert_eq!(select_backend(Preference::Auto, false), "http");
+#[tokio::test]
+async fn test_fallback_persists_until_new_job() {
+    let mount = TempDir::new().unwrap();
+    let src = TempDir::new().unwrap();
+    let source = src.path().join("notes.txt");
+    fs::write(&source, b"notes").unwrap();
+    let checksum = hash_file(&source, HashAlgorithm::Sha256).unwrap().digest;
+    let dest = mount.path().join("notes.txt");
 
-    // Force SMB
-    assert_eq!(select_backend(Preference::Smb, true), "smb");
+    let selector = selector(mount.path().to_str().unwrap(), true);
+    selector.mark_smb_failed();
 
-    // Force HTTP
-    assert_eq!(select_backend(Preference::Http, true), "http");
+    // The mount is healthy, but the job already failed over: stay on HTTP
+    assert_eq!(selector.select().await, Backend::Http);
+    let result = selector
+        .try_smb_copy(&source, &dest, &checksum, HashAlgorithm::Sha256, no_hooks())
+        .await
+        .unwrap();
+    assert!(matches!(result, CopyResult::NeedsFallback));
+    assert!(!dest.exists());
+
+    // A new job tries SMB again
+    selector.reset_failure_state();
+    assert_eq!(selector.select().await, Backend::Smb);
+    let result = selector
+        .try_smb_copy(&source, &dest, &checksum, HashAlgorithm::Sha256, no_hooks())
+        .await
+        .unwrap();
+    assert!(matches!(result, CopyResult::Success(Backend::Smb, _)));
+    assert_eq!(fs::read(&dest).unwrap(), b"notes");
+}
+
+#[tokio::test]
+async fn test_canceled_copy_errors_without_falling_back() {
+    let mount = TempDir::new().unwrap();
+    let selector = selector(mount.path().to_str().unwrap(), true);
+    let token = CancellationToken::new();
+    token.cancel();
+
+    let hooks: NoCallbacks = TransferHooks { on_progress: None, on_finalize: None, cancel: Some(token) };
+    let result = selector
+        .try_smb_copy("/tmp/whatever", mount.path().join("x"), "unused", HashAlgorithm::Sha256, hooks)
+        .await;
+
+    assert!(matches!(result, Err(TransportError::Canceled)));
+    assert!(!selector.is_smb_failed());
 }

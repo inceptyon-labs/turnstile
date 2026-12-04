@@ -276,11 +276,10 @@
 
 .passphrase-form {
   background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
+  border: 1px solid var(--chrome-tertiary);
   border-radius: 2px;
   padding: 16px;
   margin-bottom: 12px;
-  border-left: 2px solid var(--chrome-primary);
 }
 
 .passphrase-form .setting-row {
@@ -609,7 +608,6 @@
 .radio-option:has(input:checked) {
   border-color: var(--chrome-primary);
   background: var(--chrome-glow);
-  border-left: 3px solid var(--chrome-primary);
 }
 
 .radio-option:has(input:disabled) {
