@@ -52,7 +52,7 @@ hex = "0.4"
 base64 = "0.22"
 
 # Rate limiting for Tauri commands
-governor = "0.6"
+governor = "0.10"
 
 # HTTP client for tus
 reqwest = { version = "0.12", features = ["json", "stream"] }
