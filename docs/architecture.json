@@ -3,12 +3,12 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Turnstile System Overview",
-    "output": ".archify/architecture-turnstile-overview-20261003-201435/turnstile-overview.html",
+    "output": ".archify/architecture-turnstile-overview-20261203-213022/turnstile-overview.html",
     "quality_profile": "showcase",
     "repository": {
       "url": "git@github.com:inceptyon-labs/turnstile.git",
       "link_mode": "local-only",
-      "revision": "f24119df8f600208a75561823bf1743627467019"
+      "revision": "59cfbed9a533c62d8ace504451cf50fec5a5a2e3"
     }
   },
   "components": [
@@ -55,7 +55,7 @@
       "sources": [
         {
           "path": "src-tauri/src/lib.rs",
-          "line": 88
+          "line": 91
         },
         {
           "path": "src-tauri/src/commands/jobs.rs",
@@ -125,12 +125,12 @@
       "sources": [
         {
           "path": "src-tauri/src/transport/orchestrator.rs",
-          "line": 407,
-          "end_line": 412
+          "line": 406,
+          "end_line": 411
         },
         {
           "path": "src-tauri/src/transport/orchestrator.rs",
-          "line": 686,
+          "line": 695,
           "end_line": 705,
           "label": "tus fallback"
         }
@@ -156,7 +156,7 @@
         },
         {
           "path": "src-tauri/src/transport/orchestrator.rs",
-          "line": 312
+          "line": 311
         }
       ]
     },
@@ -226,13 +226,14 @@
       "tag": "tus v1",
       "sources": [
         {
-          "path": "server/docker-compose.yml",
-          "line": 15,
-          "end_line": 20
+          "path": "docker-compose.yml",
+          "line": 6,
+          "end_line": 16,
+          "label": "built from server/"
         },
         {
           "path": "server/hooks/pre-create",
-          "line": 1,
+          "line": 16,
           "label": "path checks"
         }
       ]
@@ -259,7 +260,8 @@
         },
         {
           "path": "server/hooks/post-finish",
-          "line": 36
+          "line": 28,
+          "label": "move into share"
         }
       ]
     }
