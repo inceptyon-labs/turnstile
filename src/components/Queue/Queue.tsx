@@ -759,7 +759,7 @@ function JobCard({
   disabled,
 }: JobCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [, forceUpdate] = useState(0); // For re-rendering during finalize countdown
+  const [now, setNow] = useState(() => Date.now()); // Ticks during the finalize countdown
   const progress = job.total_bytes > 0 ? (transferredBytes / job.total_bytes) * 100 : 0;
   const statusLabel = job.status.charAt(0).toUpperCase() + job.status.slice(1);
   const isVerifying = currentItem?.state === 'verifying';
@@ -771,15 +771,16 @@ function JobCard({
     if (!isFinalizing || !currentItem?.finalizeStartTime || !currentItem?.finalizeEstimatedMs) {
       return 0;
     }
-    const elapsed = Date.now() - currentItem.finalizeStartTime;
-    // Cap at 100% - actual completion may take longer than estimate
+    // `now` can predate the start until the first tick; cap at 100% since
+    // actual completion may take longer than the estimate
+    const elapsed = Math.max(0, now - currentItem.finalizeStartTime);
     return Math.min(100, (elapsed / currentItem.finalizeEstimatedMs) * 100);
   };
 
   // Update every 100ms during finalize for smooth countdown
   useEffect(() => {
     if (!isFinalizing) return;
-    const interval = setInterval(() => forceUpdate((n) => n + 1), 100);
+    const interval = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(interval);
   }, [isFinalizing]);
 

@@ -29,6 +29,9 @@ export default [
       ...reactHooks.configs.recommended.rules,
       // TypeScript already checks undefined identifiers; ESLint's rule doesn't know DOM types
       'no-undef': 'off',
+      // Flags the fetch-on-mount pattern (an effect calling a loader that sets loading
+      // state); the app doesn't use the React Compiler, which this rule prepares for
+      'react-hooks/set-state-in-effect': 'off',
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
@@ -38,7 +41,7 @@ export default [
     },
     settings: {
       react: {
-        version: 'detect',
+        version: '19.3',
       },
     },
   },

@@ -88,7 +88,7 @@ fn test_copy_preserves_checksum() {
     let source_content = fs::read(&source).expect("Read source");
     let mut hasher = Sha256::new();
     hasher.update(&source_content);
-    let source_hash = format!("{:x}", hasher.finalize());
+    let source_hash = hex::encode(hasher.finalize());
 
     // Copy file
     fs::copy(&source, &dest).expect("Copy file");
@@ -97,7 +97,7 @@ fn test_copy_preserves_checksum() {
     let dest_content = fs::read(&dest).expect("Read dest");
     let mut hasher = Sha256::new();
     hasher.update(&dest_content);
-    let dest_hash = format!("{:x}", hasher.finalize());
+    let dest_hash = hex::encode(hasher.finalize());
 
     // Verify checksums match
     assert_eq!(source_hash, dest_hash);

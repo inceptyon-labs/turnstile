@@ -118,12 +118,6 @@ function Catalog() {
     };
   }, []);
 
-  // Load stats and share name on mount
-  useEffect(() => {
-    loadStats();
-    loadShareName();
-  }, []);
-
   // Handle drag-drop events for local destination folder
   useEffect(() => {
     let isMounted = true;
@@ -196,6 +190,12 @@ function Catalog() {
       console.error('Failed to load catalog stats:', err);
     }
   };
+
+  // Load stats and share name on mount
+  useEffect(() => {
+    loadStats();
+    loadShareName();
+  }, []);
 
   const clearCatalog = async () => {
     try {

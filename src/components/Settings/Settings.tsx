@@ -50,7 +50,7 @@ function Settings() {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [showLogs, setShowLogs] = useState(false);
-  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [logs, setLogs] = useState<LogEntry[]>(getLogs);
   const logsEndRef = useRef<HTMLDivElement>(null);
 
   // Passphrase management state
@@ -92,15 +92,8 @@ function Settings() {
     }
   }, []);
 
-  // Load settings and passphrase labels on mount
-  useEffect(() => {
-    loadSettings();
-    loadPassphraseLabels();
-  }, [loadPassphraseLabels]);
-
   // Subscribe to log updates
   useEffect(() => {
-    setLogs(getLogs());
     const unsubscribe = subscribeLogs(() => {
       setLogs(getLogs());
     });
@@ -127,6 +120,12 @@ function Settings() {
       setLoading(false);
     }
   };
+
+  // Load settings and passphrase labels on mount
+  useEffect(() => {
+    loadSettings();
+    loadPassphraseLabels();
+  }, [loadPassphraseLabels]);
 
   const saveSettings = async () => {
     if (!settings) return;

@@ -6,6 +6,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # `typescript` stays on 6 for typescript-eslint, which can't load TS 7's API yet
+      # (typescript-eslint#10940); the build's `tsc` is TS 7 from `@typescript/native`
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: cargo
     directory: /src-tauri
