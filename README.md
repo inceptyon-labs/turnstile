@@ -6,58 +6,58 @@
 
 > *"The Turnstile is not just an object. It's a process. What has happened is happening and will happen again."*
 
-A macOS desktop app for **inverting** files from your local machine to persistent Unraid storage, even across degraded networks. When SMB fails, entropy inverts to HTTP. When files are lost, the Catalog preserves their secrets. Client-side Age encryption ensures only you can restore what was inverted.
+A macOS desktop app for **inverting** (offloading) files from your Mac to Unraid storage, including over a degraded network. When SMB fails, the transfer falls back to HTTP tus. The Catalog keeps a record of every inverted file, and client-side Age encryption means only your passphrase can restore an encrypted one.
 
-## The Mission
+## The mission
 
-Turnstile solves a fundamental problem: **local storage is finite, but archive storage is infinite**. Unlike naive upload tools that fail catastrophically on network hiccups, Turnstile uses a two-phase transport system—SMB when the forward vector is clear, HTTP tus fallback when inversion is required. No data is orphaned. Checksums always verify. The Catalog is eternal.
+Your Mac's disk is finite; the Unraid array has room. Turnstile moves files across with a two-phase transport: SMB when the network is clear, HTTP tus when it isn't, resuming from the last byte instead of failing the job on a network hiccup. Every file is checksum-verified before it counts as done, and the Catalog keeps its entry.
 
 ## Features
 
-- **Dual Transport (Entropy Inversion)**: SMB for forward motion, HTTP tus for temporal fallback
-- **Resumable Uploads**: Network inversions don't halt progress—resume from the exact offset
-- **Client-Side Encryption**: Age encryption with macOS Keychain integration—your passphrase is the only key
-- **Encrypted Database**: SQLcipher-protected SQLite catalog—metadata stays secure at rest
-- **Temporal Catalog**: Browse inverted files, search with FTS5, restore what was lost
-- **Flexible Hashing**: SHA-256 (default), BLAKE3 (fast), or xxHash64 (blazing non-crypto) per job
-- **Smart Verification**: Full hash or partial (head+tail) mode—verify 100GB in seconds, not minutes
-- **Filename Obfuscation**: Optional SHA-256-based path hashing hides original filenames on server
-- **Atomic Commits**: Temp files verified before final inversion—no partial writes ever
-- **Duplicate Detection**: Warns when path+checksum collide—avoid paradoxes
+- **Dual transport (Entropy Inversion)**: SMB first, HTTP tus as the fallback
+- **Resumable uploads**: an interrupted upload resumes from the exact byte offset
+- **Client-side encryption**: Age, with the passphrase stored in the macOS Keychain
+- **Encrypted database**: the SQLite catalog is SQLCipher-encrypted at rest
+- **Temporal Catalog**: browse inverted files, search with FTS5, restore them
+- **Hash choice per job**: SHA-256 (default), BLAKE3 (fast), or xxHash64 (fastest, non-cryptographic)
+- **Partial verification**: full hash, or head and tail only, which verifies a 100GB file in seconds instead of minutes
+- **Filename obfuscation**: optional SHA-256 path hashing hides original filenames on the server
+- **Atomic commits**: files are verified under a temp name before the final rename, so there are no partial writes
+- **Duplicate detection**: warns when a path and checksum match an earlier upload
 
-## How It Works
+## How it works
 
-### The Temporal Inversion Principle
+### The temporal inversion principle
 
-When you offload files, Turnstile doesn't simply copy them forward in time. It **inverts** them:
+An offload (an **inversion**) runs in four steps:
 
-1. **Forward Motion (SMB)**: Files flow directly to the Unraid share over SMB. This is the fastest path when the network corridor is clear.
-2. **Temporal Fallback (HTTP tus)**: If SMB is severed (latency, network partition, firewall), the operation **inverts** to HTTP. The upload resumes from the exact byte offset—time flows backward to where entropy broke.
-3. **Catalog Conservation**: Every inverted file is recorded in the temporal Catalog. Path, checksum, encryption state, timestamp. The archive remembers what you've inverted.
-4. **Restoration**: To bring files forward again, query the Catalog, decrypt with your passphrase, and restore. What was inverted can always be reverted.
+1. **Forward motion (SMB)**: files go straight to the Unraid share over SMB, the fastest path when the network is clear.
+2. **Temporal fallback (HTTP tus)**: if SMB fails (latency, a network partition, a firewall), the job switches to HTTP. The upload resumes from the exact byte offset where it stopped.
+3. **Catalog**: every inverted file is recorded with its path, checksum, encryption state and timestamp.
+4. **Restoration**: to bring files back, search the Catalog, decrypt with your passphrase, and restore.
 
-No file is ever lost in the inversion. The system guarantees atomicity—verification always happens before final commit.
+Verification always happens before the final commit, so a failed transfer never leaves a partial file behind.
 
-### Hash Algorithm Selection
+### Hash algorithm selection
 
 | Algorithm | Speed | Security | Use Case |
 |-----------|-------|----------|----------|
 | **SHA-256** | ~500 MB/s | Cryptographic | Default. Secure verification for sensitive data |
-| **BLAKE3** | ~2 GB/s | Cryptographic | Fast + secure. Good for large file batches |
+| **BLAKE3** | ~2 GB/s | Cryptographic | Fast and secure. Good for large file batches |
 | **xxHash64** | ~10 GB/s | Non-crypto | Integrity checks where security isn't critical |
 
-For **Move operations** (destructive), SHA-256 or BLAKE3 is recommended. xxHash64 is fast but not collision-resistant against adversaries.
+For **Move operations** (destructive), use SHA-256 or BLAKE3. xxHash64 is fast but not collision-resistant against an adversary.
 
-## Tech Stack
+## Tech stack
 
 - **Framework**: Tauri v2 (native macOS app with web UI)
 - **Backend**: Rust (file walking, hashing, transfers, encryption)
-- **Frontend**: React + TypeScript + Vite (thin UI layer)
-- **Database**: SQLite (WAL mode) with FTS5 search, SQLcipher encryption
+- **Frontend**: React, TypeScript and Vite (thin UI layer)
+- **Database**: SQLite (WAL mode) with FTS5 search, SQLCipher encryption
 - **Encryption**: Age v0.10 (passphrase-based, client-side only)
 - **Hashing**: SHA-256, BLAKE3, xxHash64 (selectable per job)
-- **Transport**: SMB (Samba) + tus v1.0.0 resumable HTTP
-- **Package Manager**: Bun
+- **Transport**: SMB (Samba) and tus v1.0.0 resumable HTTP
+- **Package manager**: Bun
 
 ## Development
 
@@ -67,19 +67,19 @@ For **Move operations** (destructive), SHA-256 or BLAKE3 is recommended. xxHash6
 - [Bun](https://bun.sh/)
 - Xcode Command Line Tools
 
-### Install Dependencies
+### Install dependencies
 
 ```bash
 bun install
 ```
 
-### Run in Development
+### Run in development
 
 ```bash
 bun tauri dev
 ```
 
-### Build for Production
+### Build for production
 
 ```bash
 bun tauri build
@@ -87,14 +87,11 @@ bun tauri build
 
 The app bundle will be in `src-tauri/target/release/bundle/macos/`
 
-### Run Tests
+### Run tests
 
 ```bash
 # Rust tests
 cd src-tauri && cargo test
-
-# Frontend tests
-bun test
 ```
 
 ### Lint
@@ -107,30 +104,30 @@ cd src-tauri && cargo clippy
 bun run lint
 ```
 
-## Unraid Setup: The Pincer Movement
+## Unraid setup: the pincer movement
 
-Turnstile requires two services on your Unraid server, operating in tandem like a pincer movement through time.
+Turnstile needs two services on the Unraid server: an SMB share and a tusd server.
 
-### Part One: SMB Share (The Forward Vector)
+### Part one: SMB share (the forward vector)
 
-This is the fast path. When entropy flows forward:
+This is the fast path.
 
 1. Go to Unraid web UI → **Shares** → **Add Share**
-2. Name it (e.g., `Offload`) — this is your temporal archive
+2. Name it `Turnstile`
 3. Set permissions to allow your Mac to write
 
 Mount on your Mac:
 - Finder → Go → Connect to Server (**⌘K**)
-- Enter: `smb://unraid.local/Offload`
-- The share mounts to `/Volumes/Offload`
+- Enter: `smb://unraid.local/Turnstile`
+- The share mounts to `/Volumes/Turnstile`
 
-Turnstile will auto-detect this mount and use it as the default inversion path.
+`/Volumes/Turnstile` is the app's default SMB mount path, so a share named `Turnstile` needs no extra configuration.
 
-### Part Two: tusd Server (The Temporal Fallback)
+### Part two: tusd server (the temporal fallback)
 
-When the forward vector is severed, entropy inverts to HTTP. The tusd server (built on the tus protocol) allows resumable uploads that survive network interruptions. If you're 80% through uploading a 10GB file and your WiFi drops, tusd remembers the offset. Turnstile resumes from byte 8GB + 1.
+When SMB fails, Turnstile falls back to HTTP. tusd implements the tus protocol, so uploads survive network interruptions: if your Wi-Fi drops 8GB into a 10GB upload, tusd keeps the offset and Turnstile resumes from that byte.
 
-**Choose your deployment method:**
+Pick one way to run it.
 
 #### Option A: Docker CLI
 
@@ -138,8 +135,8 @@ When the forward vector is severed, entropy inverts to HTTP. The tusd server (bu
 docker run -d \
   --name tusd \
   --restart unless-stopped \
-  -p 1080:1080 \
-  -v /mnt/user/Offload:/data \
+  -p 1080:8080 \
+  -v /mnt/user/Turnstile:/data \
   tusproject/tusd:latest \
   -upload-dir=/data \
   -behind-proxy
@@ -151,98 +148,73 @@ docker run -d \
 2. Configure:
    - **Name**: `tusd`
    - **Repository**: `tusproject/tusd:latest`
-   - **Port**: `1080` → `1080`
-   - **Path**: `/mnt/user/Offload` → `/data`
+   - **Port**: `1080` → `8080` (tusd v2 listens on 8080)
+   - **Path**: `/mnt/user/Turnstile` → `/data`
    - **Post Arguments**: `-upload-dir=/data -behind-proxy`
 3. Click **Apply**
 
 #### Option C: Docker Compose
 
-```yaml
-services:
-  tusd:
-    image: tusproject/tusd:latest
-    container_name: tusd
-    restart: unless-stopped
-    ports:
-      - "1080:1080"
-    volumes:
-      - /mnt/user/Offload:/data
-    command: -upload-dir=/data -behind-proxy
-```
+`server/docker-compose.yml` runs tusd as `turnstile-tusd` with the path-validation hooks in `server/hooks/`. Copy `server/` to the Unraid box and start it (details in [server/README.md](server/README.md)):
 
-Then run:
 ```bash
 cd server && docker-compose up -d
 ```
 
-### Verify the Pincer is Active
+### Verify both services
 
 ```bash
 # Should return HTTP 405 (Method Not Allowed) — tusd is listening
 curl http://unraid.local:1080/files/
 
-# Should return HTTP 200 and your SMB share contents
-curl http://unraid.local:1080/files/
+# Should list the SMB share contents
+ls /Volumes/Turnstile
 ```
 
-If both services respond, you're ready to invert.
+## App configuration
 
-## App Configuration: The Operating Parameters
-
-After launching Turnstile, navigate to **Settings** to configure the inversion parameters:
+Open **Settings** after launch:
 
 | Parameter | Example Value | Purpose |
 |-----------|---------------|---------|
-| **SMB Mount Path** | `/Volumes/Offload` | Where the forward vector connects |
-| **HTTP Endpoint** | `http://unraid.local:1080/files` | Fallback when entropy inverts |
+| **SMB Mount Path** | `/Volumes/Turnstile` | Where the SMB share is mounted |
+| **HTTP Endpoint** | `http://unraid.local:1080/files` | tusd endpoint for the HTTP fallback |
 | **Default Mode** | Copy (safe) or Move (destructive) | Copy preserves originals; Move deletes after verification |
 | **Concurrent Transfers** | 2-4 | Network bandwidth allocation |
-| **Encryption Passphrase** | (your choice) | Only key that decrypts inverted files |
+| **Encryption Passphrase** | (your choice) | The only key that decrypts encrypted files |
 | **Hash Algorithm** | SHA-256 (default), BLAKE3, or xxHash64 | Checksum verification method |
-| **Verification Mode** | Full or Partial (head+tail) | Partial reads only first/last 32MB—fast for large files |
+| **Verification Mode** | Full or Partial (head+tail) | Partial reads only the first and last 32MB, which is fast for large files |
 | **Obfuscate Filenames** | Off (default) or On | Hides original paths on server using SHA-256 |
 
-**Recommendation**: Start with **Copy mode**, **SHA-256**, and **Full verification** until you're confident in the operation.
+Start with Copy mode, SHA-256 and Full verification until you trust the setup.
 
-## Usage: Executing the Temporal Operation
+## Usage
 
-### Inverting Files (Offload to Archive)
+### Inverting files (offload to archive)
 
-The simplest operation: push files forward through the Turnstile to your persistent archive.
+1. Launch Turnstile.
+2. Drag files or folders onto the drop zone, or pick them with the file browser.
+3. Choose **Copy** (keep originals) or **Move** (delete after verification), and enter an encryption passphrase (leave it blank for no encryption).
+4. Click **Start Inversion**.
+5. Watch progress in the Queue. If the network fails, the transfer resumes automatically.
 
-1. **Launch Turnstile**
-2. **Select Files**: Drag files or folders onto the drop zone, or use file browser
-3. **Configure**:
-   - Choose **Copy** (keep originals) or **Move** (delete after verification)
-   - Enter encryption passphrase (or leave blank for unencrypted)
-4. **Invert**: Click **Start Inversion**
-5. **Monitor**: Watch the Queue for progress. If network fails, the operation resumes automatically
+### Reverting files (restore from archive)
 
-### Reverting Files (Restore from Archive)
+1. Launch Turnstile and open the **Catalog**.
+2. Search by name, path or date, and select the files to restore.
+3. Confirm the destination and the decryption passphrase.
+4. Click **Revert Selected**.
+5. Files come back and their checksums are verified automatically.
 
-The inverse operation: bring files back from the archive through the Turnstile.
+### The Catalog (temporal archive)
 
-1. **Launch Turnstile**
-2. **Go to Catalog**
-3. **Search**: Find files by name, path, or date
-4. **Select**: Choose files to restore
-5. **Configure**: Confirm destination and decryption passphrase
-6. **Revert**: Click **Revert Selected**
-7. **Monitor**: Files flow back; verify checksums auto-match
+The Catalog records each inverted file's name, path, size, checksum, encryption state and inversion timestamp. You can search it with FTS5 full-text search, filter by date range and preview metadata. A file in the Catalog can be restored as long as the server still has it and your passphrase is correct.
 
-### The Catalog (Temporal Archive)
+If you invert the same file twice (same path and checksum), Turnstile warns you and asks whether to skip, re-upload or abort.
 
-The Catalog is your record of all inverted files. Think of it as a time capsule:
-- **What's recorded**: Filename, path, size, checksum, encryption state, inversion timestamp
-- **What you can do**: Search by FTS5 (full-text search), filter by date range, preview metadata
-- **What's permanent**: Once indexed, files in the Catalog are theoretically restorable (provided your passphrase is correct)
+## Architecture
 
-Paradox prevention: If you invert the same file twice (same path, same checksum), Turnstile warns you and asks whether to skip, re-upload, or abort.
-
-## Architecture: The Machinery
-
-Turnstile is structured as a **two-layer system**: Rust backend handles all heavy lifting (file I/O, encryption, network), React frontend provides a thin temporal UI.
+The Rust backend does the heavy lifting (file I/O, encryption, network); the React frontend is a thin UI.
 
 ```
 src-tauri/src/
@@ -251,7 +223,7 @@ src-tauri/src/
 ├── core/               # The Foundation (temporal mechanics)
 │   ├── paths.rs        # Path normalization, safety validation
 │   ├── manifest.rs     # Directory walking, exclusion globs
-│   ├── hash.rs         # SHA-256/BLAKE3 streaming checksums
+│   ├── hash.rs         # SHA-256/BLAKE3/xxHash64 streaming checksums
 │   ├── queue.rs        # Job state machine (pending→copying→verifying→done)
 │   └── executor.rs     # Orchestrates the full inversion flow
 │
@@ -276,19 +248,19 @@ src-tauri/src/
 └── finder/             # macOS Finder integration (file browser)
 ```
 
-### Key Design Principles
+### Design principles
 
-1. **Atomicity**: No partial writes. Temp files are verified before atomic rename.
-2. **Resumability**: All network operations track offsets in the Catalog. Network failure = restart from last known position.
-3. **Immutability**: Once a file is cataloged and encrypted, only the passphrase can decrypt it.
-4. **Client-Side Encryption**: Server never sees plaintext. Archive is safe even if Unraid is compromised.
-5. **Encrypted Metadata**: SQLcipher protects the local catalog—even your file index stays private.
-6. **Filename Obfuscation**: Optional path hashing (128-bit entropy) hides what you're storing on the server.
-7. **Graceful Degradation**: SMB fails → immediately fallback to HTTP. No user intervention needed.
+1. **Atomicity**: no partial writes. Temp files are verified before the atomic rename.
+2. **Resumability**: network operations track offsets in the Catalog, so after a network failure a transfer restarts from the last known position.
+3. **Immutability**: once a file is cataloged and encrypted, only the passphrase can decrypt it.
+4. **Client-side encryption**: the server never sees plaintext, so the archive stays safe even if Unraid is compromised.
+5. **Encrypted metadata**: SQLCipher encrypts the local catalog, so the file index stays private.
+6. **Filename obfuscation**: optional path hashing (128-bit entropy) hides what you're storing on the server.
+7. **Graceful degradation**: when SMB fails, the job falls back to HTTP without user intervention.
 
-## The Nolan Theme
+## The Nolan theme
 
-The UI philosophy mirrors *Tenet*, *Inception*, and *Interstellar*:
+The UI borrows terms from *Tenet*, *Inception* and *Interstellar*:
 
 | Action | Themed Term | Plain Language |
 |--------|-------------|-----------------|
@@ -298,63 +270,50 @@ The UI philosophy mirrors *Tenet*, *Inception*, and *Interstellar*:
 | Archive index | **Temporal Catalog** | File Catalog |
 | Network fallback | **Entropy Inversion** | Fallback to HTTP |
 
-Both terms appear in the UI for accessibility. Fans of Nolan will appreciate the flavor. Everyone else can ignore it.
-
----
+The UI shows the plain term next to the themed one.
 
 ## Troubleshooting
 
 ### "Cannot connect to SMB share"
-- Verify the mount path exists: `ls /Volumes/Offload`
+- Verify the mount path exists: `ls /Volumes/Turnstile`
 - Ensure Unraid is reachable: `ping unraid.local`
 - Check Unraid permissions and SMB settings
 
 ### "HTTP upload keeps failing"
 - Verify tusd is running: `curl http://unraid.local:1080/files/`
 - Check Unraid Docker logs: `docker logs tusd`
-- Ensure `/mnt/user/Offload` has write permissions
+- Ensure `/mnt/user/Turnstile` has write permissions
 
 ### "Passphrase wrong, can't decrypt"
 - Passphrases are **case-sensitive** and must be exact
-- Encryption settings live in the database. Wrong passphrase = permanent loss of access
-- Always test restore on non-critical files first
+- Encryption settings live in the database, and a wrong passphrase means permanent loss of access
+- Test a restore on non-critical files first
 
 ### "Network dropped mid-upload"
-- This is **expected and handled**. Turnstile records the offset.
+- Turnstile records the offset, so this is handled
 - When you retry, it resumes from the exact byte where it failed
-- No need to restart the whole upload
+- You don't need to restart the whole upload
 
-## The Philosophy
+## The philosophy
 
-> *"Entropy. It's not just arrows in time. It's a principle. What has been inverted can be reverted. What has been encrypted can be decrypted—if you have the key."*
+> *"Entropy. It's not just arrows in time. It's a principle. What has been inverted can be reverted. What has been encrypted can be decrypted, if you have the key."*
 
-Turnstile isn't just a file uploader. It's a temporal insurance policy.
+Your Mac's SSD will fill up eventually, and when it does, most people delete things in a hurry, often the wrong things. Turnstile changes that workflow:
 
-Your local storage is finite. Your Mac's SSD will eventually fill. When it does, most users panic and delete things—often the wrong things. Turnstile inverts that workflow:
-
-1. **Invert proactively**: Archive old files to persistent Unraid storage while they're still on your Mac.
-2. **Encrypt client-side**: Only you hold the passphrase. Even if Unraid is compromised, attackers see encrypted blobs.
-3. **Recover gracefully**: Network fails mid-upload? Turnstile doesn't care. It resumes from the exact byte.
-4. **Search temporally**: The Catalog remembers every file you've inverted. Search by name, path, date. Full-text search across thousands of files.
-5. **Revert on demand**: When you need a file back, it flows through the Turnstile in reverse.
-
-No file is ever orphaned. No checksum mismatch ever goes undetected. No network hiccup ever forces you to restart from zero.
+1. **Invert early**: archive old files to Unraid while they're still on your Mac.
+2. **Encrypt client-side**: only you hold the passphrase. If Unraid is compromised, attackers see encrypted blobs.
+3. **Recover from network failure**: an interrupted upload resumes from the exact byte.
+4. **Search the Catalog**: full-text search by name, path and date across thousands of files.
+5. **Revert on demand**: when you need a file back, restore it through Turnstile.
 
 ## Contributing
 
 This project is in active development. To contribute:
 
-1. Read `CLAUDE.md` for architecture and coding standards
-2. Check `specs/001-turnstile/` for the full specification
-3. Run tests: `cd src-tauri && cargo test && bun test`
-4. Use Bun for all frontend tooling
-
----
+1. Enable the gitleaks pre-commit hook: `git config core.hooksPath .githooks`
+2. Run tests: `cd src-tauri && cargo test`
+3. Use Bun for all frontend tooling
 
 ## License
 
 MIT
-
----
-
-*Built with a temporal sensibility. For everyone who's ever lost a file they needed.*

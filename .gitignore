@@ -65,3 +65,11 @@ logs/
 
 # Archify diagram output (local, regenerated on demand)
 .archify/
+
+# Internal docs (kept local by repo-tidy)
+specs/
+
+# AI assistant config (local-only)
+CLAUDE.md
+AGENTS.md
+.claude/
