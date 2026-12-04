@@ -234,13 +234,12 @@ fn validate_settings(settings: &AppSettings) -> Result<(), String> {
     }
 
     // Validate HTTP endpoint format if provided
-    if !settings.http_endpoint.is_empty() {
-        if !settings.http_endpoint.starts_with("http://")
+    if !settings.http_endpoint.is_empty()
+        && !settings.http_endpoint.starts_with("http://")
             && !settings.http_endpoint.starts_with("https://")
         {
             return Err("HTTP endpoint must start with 'http://' or 'https://'".to_string());
         }
-    }
 
     // Validate default mode
     if settings.default_mode != "copy" && settings.default_mode != "move" {

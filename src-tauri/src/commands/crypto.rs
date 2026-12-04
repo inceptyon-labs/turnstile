@@ -231,6 +231,7 @@ pub async fn verify_passphrase_exists(
 
 /// Request to encrypt files (for job creation)
 #[derive(Debug, Deserialize)]
+#[derive(Default)]
 pub struct EncryptionConfig {
     /// Whether to enable encryption for this job
     pub enabled: bool,
@@ -261,14 +262,6 @@ impl EncryptionConfig {
     }
 }
 
-impl Default for EncryptionConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            keychain_label: String::new(),
-        }
-    }
-}
 
 // Passphrase label management commands
 // Labels are stored in the backend database, not localStorage

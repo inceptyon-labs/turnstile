@@ -11,7 +11,7 @@
 
 use super::selector::{BackendConfig, BackendSelector, CopyResult};
 use super::tus::UploadMetadata;
-use super::TransportError;
+use super::{TransferHooks, TransportError};
 use crate::core::file_ops::{safe_delete_source_async, DeleteResult, FileOpsError};
 use crate::core::hash::{hash_file, hash_file_full_and_partial, hash_file_partial, HashAlgorithm, PartialHashResult};
 use crate::core::queue::TransferMode;
@@ -20,6 +20,17 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tokio_util::sync::CancellationToken;
+
+/// One file to transfer, with what the executor already knows about it
+pub struct TransferRequest<'a> {
+    pub source: &'a Path,
+    pub dest: &'a Path,
+    pub checksum: &'a str,
+    pub file_size: u64,
+    pub is_encrypted: bool,
+    /// Head + tail hash of the source, for post-transfer verification
+    pub source_partial_hash: Option<&'a PartialHashResult>,
+}
 
 /// Errors from the transfer orchestrator
 #[derive(Debug, Error)]
@@ -221,9 +232,8 @@ impl TransferOrchestrator {
     /// For move mode, the source is deleted only after successful verification.
     /// Returns a VerifiedTransfer proof token on success.
     ///
-    /// If a cancellation_token is provided, the transfer can be canceled mid-operation.
-    /// If on_finalize is provided, it's called when SMB enters finalize phase (close flush)
-    /// with (file_size, estimated_duration_ms) for UI progress feedback.
+    /// `hooks.cancel` cancels the transfer mid-operation. `hooks.on_finalize` is called
+    /// when SMB enters the finalize phase (close flush) for UI progress feedback.
     ///
     /// # Verification Strategy
     /// - If `source_partial_hash` is provided, post-transfer verification is performed
@@ -231,29 +241,22 @@ impl TransferOrchestrator {
     /// - Otherwise: partial hash (head + tail + size) - fast, catches 99%+ of issues
     pub async fn transfer_file<F, G>(
         &self,
-        source: impl AsRef<Path>,
-        dest: impl AsRef<Path>,
-        checksum: &str,
-        file_size: u64,
-        is_encrypted: bool,
-        source_partial_hash: Option<&PartialHashResult>,
-        on_progress: Option<F>,
-        on_finalize: Option<G>,
-        cancellation_token: Option<CancellationToken>,
+        request: TransferRequest<'_>,
+        hooks: TransferHooks<F, G>,
     ) -> Result<(TransferResult, VerifiedTransfer), OrchestratorError>
     where
         F: Fn(u64) + Send + Clone + 'static,
         G: FnOnce(u64, u64) + Send + 'static,
     {
+        let TransferRequest { source, dest, checksum, file_size, is_encrypted, source_partial_hash } = request;
+        let TransferHooks { on_progress, on_finalize, cancel: cancellation_token } = hooks;
+
         // Check for cancellation at start
         if let Some(ref token) = cancellation_token {
             if token.is_cancelled() {
                 return Err(OrchestratorError::Canceled);
             }
         }
-        let source = source.as_ref();
-        let dest = dest.as_ref();
-
         // Validate source exists
         if !source.exists() {
             return Err(OrchestratorError::SourceNotFound(
@@ -278,8 +281,7 @@ impl TransferOrchestrator {
 
         // Handle encryption before transfer
         let (transfer_source, transfer_dest, transfer_checksum, encrypted_temp, encrypted_partial_hash) =
-            if is_encrypted && self.passphrase.is_some() {
-                let passphrase = self.passphrase.as_ref().unwrap();
+            if let Some(passphrase) = self.passphrase.as_ref().filter(|_| is_encrypted) {
 
                 // Create temp encrypted file in system temp dir
                 let temp_dir = std::env::temp_dir();
@@ -402,15 +404,15 @@ impl TransferOrchestrator {
             "Attempting SMB transfer"
         );
 
-        let smb_result = if let Some(progress) = on_progress.clone() {
-            self.selector
-                .try_smb_copy(&transfer_source, &transfer_dest, &transfer_checksum, self.hash_algorithm, Some(progress), on_finalize, cancellation_token.clone())
-                .await?
-        } else {
-            self.selector
-                .try_smb_copy::<fn(u64), fn(u64, u64)>(&transfer_source, &transfer_dest, &transfer_checksum, self.hash_algorithm, None, None, cancellation_token.clone())
-                .await?
+        let smb_hooks = TransferHooks {
+            on_progress: on_progress.clone(),
+            on_finalize,
+            cancel: cancellation_token.clone(),
         };
+        let smb_result = self
+            .selector
+            .try_smb_copy(&transfer_source, &transfer_dest, &transfer_checksum, self.hash_algorithm, smb_hooks)
+            .await?;
 
         tracing::debug!(result = ?smb_result, "SMB transfer attempt result");
 
@@ -443,7 +445,7 @@ impl TransferOrchestrator {
                 );
                 // Fall back to HTTP tus
                 let result = self
-                    .upload_via_http(&transfer_source, &transfer_dest, &transfer_checksum, transfer_size, is_encrypted, on_progress, cancellation_token.clone())
+                    .upload_via_http(&transfer_source, &transfer_dest, transfer_size, is_encrypted, on_progress, cancellation_token.clone())
                     .await?;
                 tracing::info!(
                     dest = %transfer_dest.display(),
@@ -664,7 +666,6 @@ impl TransferOrchestrator {
         &self,
         source: impl AsRef<Path>,
         dest: impl AsRef<Path>,
-        _checksum: &str,
         file_size: u64,
         is_encrypted: bool,
         on_progress: Option<F>,

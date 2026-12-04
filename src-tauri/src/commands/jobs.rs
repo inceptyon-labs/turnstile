@@ -1,7 +1,7 @@
 use super::crypto::EncryptionConfig;
 use super::validation::{validate_dest_template, validate_source_paths, validate_uuid};
 use crate::commands::app_info::get_device_id;
-use crate::core::executor::execute_job;
+use crate::core::executor::{execute_job, JobSettings};
 use crate::core::hash::HashAlgorithm;
 use crate::core::paths::{expand_template, TemplateVars};
 use crate::core::queue::{
@@ -324,11 +324,12 @@ pub async fn create_job(
     let db = state.db.clone();
     let emitter = EventEmitter::new(Some(app));
     let job_clone = job.clone();
+    let settings = JobSettings { smb_mount_path, http_endpoint, passphrase, hash_algorithm, verify_moves_fully };
 
     tracing::info!(job_id = %job_id, "Spawning executor task...");
     tokio::spawn(async move {
         tracing::info!(job_id = %job_clone.job_id, "Executor task started");
-        execute_job(job_clone, queue, db, smb_mount_path, http_endpoint, emitter, passphrase, hash_algorithm, verify_moves_fully).await;
+        execute_job(job_clone, queue, db, emitter, settings).await;
         tracing::info!("Executor task finished");
     });
 

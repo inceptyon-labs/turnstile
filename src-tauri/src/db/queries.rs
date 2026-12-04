@@ -269,33 +269,22 @@ impl Database {
     }
 
     // Catalog queries
-    pub fn insert_catalog_entry(
-        &self,
-        file_id: &str,
-        source_path: &str,
-        dest_path: &str,
-        checksum: &str,
-        size_bytes: u64,
-        is_encrypted: bool,
-        original_filename: Option<&str>,
-        device_id: &str,
-        backend_used: &str,
-    ) -> Result<(), DbError> {
+    pub fn insert_catalog_entry(&self, entry: &NewCatalogEntry<'_>) -> Result<(), DbError> {
         self.with_conn(|conn| {
             conn.execute(
                 "INSERT INTO catalog_files (file_id, source_path, dest_path, checksum, size_bytes, offloaded_at, is_encrypted, original_filename, device_id, backend_used)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 params![
-                    file_id,
-                    source_path,
-                    dest_path,
-                    checksum,
-                    size_bytes as i64,
+                    entry.file_id,
+                    entry.source_path,
+                    entry.dest_path,
+                    entry.checksum,
+                    entry.size_bytes as i64,
                     time::OffsetDateTime::now_utc().unix_timestamp(),
-                    is_encrypted,
-                    original_filename,
-                    device_id,
-                    backend_used
+                    entry.is_encrypted,
+                    entry.original_filename,
+                    entry.device_id,
+                    entry.backend_used
                 ],
             )?;
             Ok(())
@@ -834,6 +823,19 @@ fn parse_backend(s: &str) -> BackendPreference {
     }
 }
 
+/// A catalog row to insert; `offloaded_at` is set to now
+pub struct NewCatalogEntry<'a> {
+    pub file_id: &'a str,
+    pub source_path: &'a str,
+    pub dest_path: &'a str,
+    pub checksum: &'a str,
+    pub size_bytes: u64,
+    pub is_encrypted: bool,
+    pub original_filename: Option<&'a str>,
+    pub device_id: &'a str,
+    pub backend_used: &'a str,
+}
+
 #[derive(Debug, Clone)]
 pub struct CatalogFile {
     pub file_id: String,
@@ -982,17 +984,17 @@ mod tests {
     fn test_catalog_operations() {
         let db = Database::open_memory().unwrap();
 
-        db.insert_catalog_entry(
-            "file-123",
-            "/Users/test/photo.jpg",
-            "/mnt/storage/backup/photo.jpg",
-            "abc123",
-            1024,
-            false,
-            None,
-            "device-001",
-            "smb",
-        )
+        db.insert_catalog_entry(&NewCatalogEntry {
+            file_id: "file-123",
+            source_path: "/Users/test/photo.jpg",
+            dest_path: "/mnt/storage/backup/photo.jpg",
+            checksum: "abc123",
+            size_bytes: 1024,
+            is_encrypted: false,
+            original_filename: None,
+            device_id: "device-001",
+            backend_used: "smb",
+        })
         .unwrap();
 
         // Test duplicate detection

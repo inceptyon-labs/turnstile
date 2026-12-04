@@ -154,23 +154,24 @@ pub fn is_duplicate(db: &Database, source_path: &str, checksum: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db::queries::NewCatalogEntry;
     use crate::db::Database;
 
     fn setup_db_with_catalog() -> Database {
         let db = Database::open_memory().unwrap();
 
         // Add a file to the catalog
-        db.insert_catalog_entry(
-            "existing-file-1",
-            "/Users/test/photo.jpg",
-            "/backup/photo.jpg",
-            "sha256:abc123",
-            1024,
-            false,
-            None,
-            "device-001",
-            "smb",
-        )
+        db.insert_catalog_entry(&NewCatalogEntry {
+            file_id: "existing-file-1",
+            source_path: "/Users/test/photo.jpg",
+            dest_path: "/backup/photo.jpg",
+            checksum: "sha256:abc123",
+            size_bytes: 1024,
+            is_encrypted: false,
+            original_filename: None,
+            device_id: "device-001",
+            backend_used: "smb",
+        })
         .unwrap();
 
         db

@@ -5,12 +5,11 @@
 //! - Falls back to HTTP when SMB fails
 //! - Sticks with HTTP for the remainder of a job once fallen back
 
-use super::{smb::SmbCopier, tus::TusClient, Backend, TransportError};
+use super::{smb::SmbCopier, tus::TusClient, Backend, TransferHooks, TransportError};
 use crate::core::hash::HashAlgorithm;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use tokio_util::sync::CancellationToken;
 
 /// Backend selector configuration
 #[derive(Debug, Clone)]
@@ -139,9 +138,7 @@ impl BackendSelector {
         dest: impl AsRef<Path>,
         checksum: &str,
         algorithm: HashAlgorithm,
-        on_progress: Option<F>,
-        on_finalize: Option<G>,
-        cancellation_token: Option<CancellationToken>,
+        hooks: TransferHooks<F, G>,
     ) -> Result<CopyResult, TransportError>
     where
         F: Fn(u64) + Send + 'static,
@@ -154,7 +151,7 @@ impl BackendSelector {
         );
 
         // Check for cancellation
-        if let Some(ref token) = cancellation_token {
+        if let Some(ref token) = hooks.cancel {
             if token.is_cancelled() {
                 return Err(TransportError::Canceled);
             }
@@ -188,11 +185,11 @@ impl BackendSelector {
         tracing::debug!(mount_path = %smb.mount_path().display(), "SMB is available, proceeding with copy");
 
         // Try SMB copy with cancellation token
-        let result = if let Some(progress) = on_progress {
-            smb.copy_file_with_progress(source.as_ref(), dest.as_ref(), checksum, algorithm, progress, on_finalize, cancellation_token)
+        let result = if hooks.on_progress.is_some() {
+            smb.copy_file_with_progress(source.as_ref(), dest.as_ref(), checksum, algorithm, hooks)
                 .await
         } else {
-            smb.copy_file(source.as_ref(), dest.as_ref(), checksum, algorithm, cancellation_token)
+            smb.copy_file(source.as_ref(), dest.as_ref(), checksum, algorithm, hooks.cancel)
                 .await
         };
 

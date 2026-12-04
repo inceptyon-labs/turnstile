@@ -36,6 +36,7 @@ fn test_fallback_state_machine() {
         Ok(_) => { /* stay in SmbPrimary */ }
         Err(_) => {
             state = BackendState::SmbFailed;
+            assert_eq!(state, BackendState::SmbFailed);
             state = BackendState::HttpFallback;
         }
     }
@@ -107,6 +108,7 @@ fn test_new_job_resets_fallback() {
     };
 
     // Job 2 should try SMB first
+    assert_ne!(job1.id, job2.id);
     assert!(!job2.smb_failed);
 }
 
@@ -161,6 +163,9 @@ fn test_backend_preference_respected() {
 
     // Auto without SMB
     assert_eq!(select_backend(Preference::Auto, false), "http");
+
+    // Force SMB
+    assert_eq!(select_backend(Preference::Smb, true), "smb");
 
     // Force HTTP
     assert_eq!(select_backend(Preference::Http, true), "http");

@@ -95,8 +95,6 @@ pub async fn clear_old_events(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn test_valid_levels() {
         let valid = ["error", "warn", "info", "debug"];

@@ -42,29 +42,6 @@ pub struct RestorePlan {
     pub original_filename: Option<String>,
 }
 
-/// Create restore plan based on file info and backend availability
-pub fn plan_restore(
-    file_id: &str,
-    remote_path: &str,
-    local_dest: PathBuf,
-    is_encrypted: bool,
-    checksum: &str,
-    hash_algorithm: HashAlgorithm,
-    original_filename: Option<String>,
-    smb_available: bool,
-) -> RestorePlan {
-    RestorePlan {
-        file_id: file_id.to_string(),
-        source_path: remote_path.to_string(),
-        dest_path: local_dest,
-        backend: if smb_available { Backend::Smb } else { Backend::Http },
-        is_encrypted,
-        expected_checksum: checksum.to_string(),
-        hash_algorithm,
-        original_filename,
-    }
-}
-
 /// Execute a restore plan
 ///
 /// Downloads/copies the file from the server to the local destination,
@@ -221,46 +198,4 @@ pub struct RestoreResult {
     pub file_id: String,
     pub bytes_restored: u64,
     pub backend_used: Backend,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_plan_restore_smb() {
-        let plan = plan_restore(
-            "file-123",
-            "/mnt/storage/backup/file.txt",
-            PathBuf::from("/Users/test/restored.txt"),
-            false,
-            "abc123",
-            HashAlgorithm::Sha256,
-            None,
-            true,
-        );
-
-        assert_eq!(plan.backend, Backend::Smb);
-        assert!(!plan.is_encrypted);
-        assert_eq!(plan.hash_algorithm, HashAlgorithm::Sha256);
-    }
-
-    #[test]
-    fn test_plan_restore_http_fallback() {
-        let plan = plan_restore(
-            "file-123",
-            "/mnt/storage/backup/file.txt",
-            PathBuf::from("/Users/test/restored.txt"),
-            true,
-            "abc123",
-            HashAlgorithm::Blake3,
-            Some("original.txt".to_string()),
-            false,
-        );
-
-        assert_eq!(plan.backend, Backend::Http);
-        assert!(plan.is_encrypted);
-        assert_eq!(plan.hash_algorithm, HashAlgorithm::Blake3);
-        assert_eq!(plan.original_filename, Some("original.txt".to_string()));
-    }
 }

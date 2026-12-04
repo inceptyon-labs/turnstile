@@ -100,7 +100,7 @@ mod tests {
     fn test_constants_defined() {
         assert!(!APP_IDENTIFIER.is_empty());
         assert!(!APP_NAME.is_empty());
-        assert!(DEFAULT_BUFFER_SIZE > 0);
-        assert!(MAX_BATCH_SIZE > 0);
+        const { assert!(DEFAULT_BUFFER_SIZE > 0) };
+        const { assert!(MAX_BATCH_SIZE > 0) };
     }
 }

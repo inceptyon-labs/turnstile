@@ -1,6 +1,6 @@
 //! SMB copy engine with atomic operations.
 
-use super::TransportError;
+use super::{TransferHooks, TransportError};
 use crate::constants::{COPY_BUFFER_SIZE, SMB_FLUSH_RATE_ESTIMATE};
 use crate::core::hash::HashAlgorithm;
 use std::fs;
@@ -496,14 +496,13 @@ impl SmbCopier {
         dest: &Path,
         expected_checksum: &str,
         algorithm: HashAlgorithm,
-        on_progress: F,
-        on_finalize: Option<G>,
-        cancellation_token: Option<CancellationToken>,
+        hooks: TransferHooks<F, G>,
     ) -> Result<String, TransportError>
     where
         F: Fn(u64) + Send + 'static,
         G: FnOnce(u64, u64) + Send + 'static,
     {
+        let TransferHooks { on_progress, on_finalize, cancel: cancellation_token } = hooks;
         let source = source.to_path_buf();
         let dest = dest.to_path_buf();
         let checksum = expected_checksum.to_string();
@@ -530,7 +529,7 @@ impl SmbCopier {
                 &dest,
                 &checksum,
                 algorithm,
-                Some(Box::new(on_progress)),
+                on_progress.map(|f| Box::new(f) as ProgressCallback),
                 finalize_cb,
                 Some(flag),
             )

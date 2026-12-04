@@ -190,18 +190,15 @@ impl JobState {
 /// Transfer mode
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[derive(Default)]
 pub enum TransferMode {
     /// Copy files (leave source intact)
+    #[default]
     Copy,
     /// Move files (delete source after verified copy)
     Move,
 }
 
-impl Default for TransferMode {
-    fn default() -> Self {
-        TransferMode::Copy
-    }
-}
 
 impl TransferMode {
     /// Get SQL-safe string representation
@@ -216,8 +213,10 @@ impl TransferMode {
 /// Backend preference
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[derive(Default)]
 pub enum BackendPreference {
     /// Auto-select (prefer SMB, fallback to HTTP)
+    #[default]
     Auto,
     /// Force SMB only
     Smb,
@@ -225,11 +224,6 @@ pub enum BackendPreference {
     Http,
 }
 
-impl Default for BackendPreference {
-    fn default() -> Self {
-        BackendPreference::Auto
-    }
-}
 
 impl BackendPreference {
     /// Get SQL-safe string representation

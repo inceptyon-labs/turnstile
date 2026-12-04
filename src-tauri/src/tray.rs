@@ -140,8 +140,8 @@ pub fn set_app_mode(app: &AppHandle, mode: &str) -> Result<(), Box<dyn std::erro
             app.set_activation_policy(ActivationPolicy::Accessory)?;
             tracing::info!("Switched to menu bar mode");
         }
-        "dock" | _ => {
-            // Show in dock (normal app behavior)
+        _ => {
+            // "dock" (and anything unknown): show in dock, the normal app behavior
             app.set_activation_policy(ActivationPolicy::Regular)?;
             tracing::info!("Switched to dock mode");
         }

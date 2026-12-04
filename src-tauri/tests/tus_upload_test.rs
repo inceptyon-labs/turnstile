@@ -49,7 +49,7 @@ fn test_chunked_read() {
     let file_size = file.metadata().expect("Metadata").len();
 
     let chunk_size = 256 * 1024; // 256KB chunks
-    let expected_chunks = (file_size as usize + chunk_size - 1) / chunk_size;
+    let expected_chunks = (file_size as usize).div_ceil(chunk_size);
 
     let mut chunks_read = 0;
     let mut bytes_read = 0;

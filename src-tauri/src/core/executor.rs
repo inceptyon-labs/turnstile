@@ -17,21 +17,30 @@ use crate::core::paths::{expand_and_validate_template, expand_template, Template
 use crate::core::queue::{Job, JobItemState, JobQueue, JobState};
 use crate::db::Database;
 use crate::events::{AppEvent, EventEmitter};
-use crate::transport::orchestrator::{OrchestratorError, TransferOrchestrator, TransferBackend};
+use crate::db::queries::NewCatalogEntry;
+use crate::transport::orchestrator::{OrchestratorError, TransferBackend, TransferOrchestrator, TransferRequest};
 use crate::transport::selector::BackendConfig;
+use crate::transport::TransferHooks;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::mpsc;
+
+/// Settings read when the job starts
+pub struct JobSettings {
+    pub smb_mount_path: String,
+    pub http_endpoint: String,
+    /// Encryption passphrase from the Keychain; required if the job encrypts
+    pub passphrase: Option<String>,
+    /// Algorithm for checksums (xxHash64, SHA-256 or BLAKE3)
+    pub hash_algorithm: HashAlgorithm,
+    /// Full hash verification for Move operations (slower but safest)
+    pub verify_moves_fully: bool,
+}
 
 /// Execute a job by processing all its items
 ///
 /// Acquires a concurrency slot from the queue's semaphore before processing.
 /// This ensures we don't exceed the configured max_concurrent limit.
-///
-/// # Parameters
-/// - `passphrase`: Optional passphrase for encryption. Required if job.encrypt is true.
-/// - `hash_algorithm`: Algorithm to use for checksums (xxHash64, SHA-256, or BLAKE3)
-/// - `verify_moves_fully`: If true, use full hash verification for Move operations (slower but safest)
 ///
 /// # Verification Strategy
 /// - **Copy mode**: Partial verification (head + tail + size) - source still exists as backup
@@ -43,13 +52,10 @@ pub async fn execute_job(
     job: Job,
     queue: Arc<JobQueue>,
     db: Database,
-    smb_mount_path: String,
-    http_endpoint: String,
     emitter: EventEmitter,
-    passphrase: Option<String>,
-    hash_algorithm: HashAlgorithm,
-    verify_moves_fully: bool,
+    settings: JobSettings,
 ) {
+    let JobSettings { smb_mount_path, http_endpoint, passphrase, hash_algorithm, verify_moves_fully } = settings;
     let job_id = job.job_id.clone();
     tracing::info!(job_id = %job_id, "execute_job entered");
 
@@ -404,17 +410,21 @@ pub async fn execute_job(
         // Pass partial_hash for post-transfer verification
         let transfer_result = orchestrator
             .transfer_file(
-                &source_path,
-                &dest_path,
-                &hash_result,
-                file_size,
-                item.is_encrypted,
-                Some(&partial_hash),
-                Some(move |bytes: u64| {
-                    let _ = progress_tx.try_send(bytes);
-                }),
-                Some(finalize_callback),
-                Some(cancellation_token.clone()),
+                TransferRequest {
+                    source: &source_path,
+                    dest: &dest_path,
+                    checksum: &hash_result,
+                    file_size,
+                    is_encrypted: item.is_encrypted,
+                    source_partial_hash: Some(&partial_hash),
+                },
+                TransferHooks {
+                    on_progress: Some(move |bytes: u64| {
+                        let _ = progress_tx.try_send(bytes);
+                    }),
+                    on_finalize: Some(finalize_callback),
+                    cancel: Some(cancellation_token.clone()),
+                },
             )
             .await;
 
@@ -667,16 +677,16 @@ fn add_to_catalog(
     let file_id = uuid::Uuid::new_v4().to_string();
     let device_id = get_device_id();
 
-    db.insert_catalog_entry(
-        &file_id,
-        &source_path.display().to_string(),
-        &dest_path.display().to_string(),
+    db.insert_catalog_entry(&NewCatalogEntry {
+        file_id: &file_id,
+        source_path: &source_path.display().to_string(),
+        dest_path: &dest_path.display().to_string(),
         checksum,
-        size,
+        size_bytes: size,
         is_encrypted,
-        Some(&filename),
-        &device_id,
-        backend_str,
-    )
+        original_filename: Some(&filename),
+        device_id: &device_id,
+        backend_used: backend_str,
+    })
     .map_err(|e| e.to_string())
 }

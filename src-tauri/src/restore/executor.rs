@@ -246,7 +246,7 @@ impl RestoreExecutor {
 
         // Fallback: strip .age extension or append .decrypted
         let path = &plan.dest_path;
-        if path.extension().map_or(false, |e| e == "age") {
+        if path.extension().is_some_and(|e| e == "age") {
             path.with_extension("")
         } else {
             let stem = path

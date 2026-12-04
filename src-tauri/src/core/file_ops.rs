@@ -135,8 +135,7 @@ pub async fn safe_delete_source_async(
     let source = source.as_ref().to_path_buf();
     tokio::task::spawn_blocking(move || safe_delete_source(&source, checksum_verified))
         .await
-        .map_err(|e| FileOpsError::Io(std::io::Error::new(
-            std::io::ErrorKind::Other,
+        .map_err(|e| FileOpsError::Io(std::io::Error::other(
             format!("Task panicked: {}", e),
         )))?
 }
@@ -178,7 +177,7 @@ pub fn can_delete(path: impl AsRef<Path>) -> bool {
                 return result == 0;
             }
         }
-        return false;
+        false
     }
 
     #[cfg(not(unix))]

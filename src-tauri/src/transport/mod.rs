@@ -5,6 +5,15 @@ pub mod smb;
 pub mod tus;
 
 use thiserror::Error;
+use tokio_util::sync::CancellationToken;
+
+/// Callbacks and cancellation for one transfer. `on_progress` gets the bytes copied
+/// so far; `on_finalize` gets (file size, estimated flush ms) when SMB starts its close flush.
+pub struct TransferHooks<F, G> {
+    pub on_progress: Option<F>,
+    pub on_finalize: Option<G>,
+    pub cancel: Option<CancellationToken>,
+}
 
 #[derive(Debug, Error)]
 pub enum TransportError {
