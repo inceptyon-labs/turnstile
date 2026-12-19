@@ -56,7 +56,7 @@ coverage/
 .cache/
 
 # Logs
-logs/
+/logs/
 *.log
 
 # Specs backup files (already migrated)
