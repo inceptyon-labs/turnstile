@@ -14,9 +14,10 @@ RUN CGO_ENABLED=0 go build \
 # tusd with Turnstile's hooks. The base image already ships bash and jq, which the hooks use.
 FROM tusproject/tusd:v2.10.4
 
-# Uranus builds without --pull, so upgrade the Alpine packages here rather than trust the cached base
+# Uranus builds without --pull, so upgrade the Alpine packages here rather than trust the cached base.
+# Bump the date to pull newer package fixes; otherwise Docker reuses the cached layer.
 USER root
-RUN apk upgrade --no-cache
+RUN echo "packages as of 2026-12-21" && apk upgrade --no-cache
 COPY --from=tusd /tusd /usr/local/bin/tusd
 USER tusd
 
