@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10",
-    "@tauri-apps/cli": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@typescript-eslint/eslint-plugin": "^8.75.0",
