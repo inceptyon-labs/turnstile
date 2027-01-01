@@ -1,4 +1,5 @@
 version: 2
+# Minor and patch bumps share one PR per ecosystem. Majors still get their own.
 updates:
   - package-ecosystem: bun
     directory: /
@@ -6,6 +7,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      bun-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
     ignore:
       # `typescript` stays on 6 for typescript-eslint, which can't load TS 7's API yet
       # (typescript-eslint#10940); the build's `tsc` is TS 7 from `@typescript/native`
@@ -18,6 +23,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      cargo-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: docker-compose
     directory: /
